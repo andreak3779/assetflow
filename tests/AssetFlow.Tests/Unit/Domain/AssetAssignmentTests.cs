@@ -1,0 +1,48 @@
+using AssetFlow.Domain.Entities;
+using AssetFlow.Domain.Interfaces;
+using AssetFlow.Tests.Builders;
+using AssetFlow.Tests.Fakes;
+using FluentAssertions;
+namespace AssetFlow.Tests.Unit.Domain;
+
+public class AssetAssignmentTests
+{
+    private readonly FakeDateTimeProvider _clock = new();
+    private static AssetAssignment CreateAssetAssignment(string assignedByUser = "user-1",  FakeDateTimeProvider? clock = null)
+    {
+       
+        return new AssetAssignmentBuilder()
+            .ForAsset(Guid.NewGuid())
+            .ForEmployee(Guid.NewGuid())
+            .ForAssignedBy(assignedByUser)
+            .WithClock(clock)
+            .Build();
+    }
+
+    [Fact]
+    public void Create_ShouldBeActive_WithAssignedAtFromDateTimeProvider()
+    {
+        var assignment = CreateAssetAssignment("user-1", _clock);
+        assignment.IsActive.Should().BeTrue();
+        assignment.AssignedAt.Should().Be(_clock.UtcNow);
+        assignment.ReturnedAt.Should().BeNull();
+    }
+    [Fact]
+    public void Close_WhenActive_ShouldSetReturnedAtAndBeInactive()
+    {
+        var assignment = CreateAssetAssignment("user-1", _clock);
+        _clock.AdvanceBy(TimeSpan.FromDays(30));
+        assignment.Close("user-2", _clock);
+        assignment.IsActive.Should().BeFalse();
+        assignment.ReturnedAt.Should().Be(_clock.UtcNow);
+        assignment.ReturnedByUserId.Should().Be("user-2");
+    }
+    [Fact]
+    public void Close_WhenAlreadyClosed_ShouldThrowInvalidOperationException()
+    {
+        var assignment = CreateAssetAssignment("user-1", _clock);
+        assignment.Close("user-2", _clock);
+        var act = () => assignment.Close("user-3", _clock);
+        act.Should().Throw<InvalidOperationException>().WithMessage("*already closed*");
+    }
+}
