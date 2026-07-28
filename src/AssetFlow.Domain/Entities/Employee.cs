@@ -16,6 +16,13 @@ public class Employee
 
     public static Employee Create(string firstName, string lastName, string email)
     {
+        if (string.IsNullOrWhiteSpace(firstName))
+            throw new ArgumentException("First name cannot be null or empty.", nameof(firstName));
+        if (string.IsNullOrWhiteSpace(lastName))
+            throw new ArgumentException("Last name cannot be null or empty.", nameof(lastName));
+        if (string.IsNullOrWhiteSpace(email))
+            throw new ArgumentException("Email cannot be null or empty.", nameof(email));
+
         return new Employee
         {
             EmployeeID = Guid.NewGuid(),

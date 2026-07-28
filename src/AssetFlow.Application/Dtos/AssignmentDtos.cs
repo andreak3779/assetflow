@@ -1,0 +1,34 @@
+namespace AssetFlow.Application.Dtos;
+
+public record AssetAssignmentDto(
+    Guid Id,
+    Guid AssetId,
+    Guid EmployeeId,
+    string AssignedByUserId,
+    DateTimeOffset AssignedAt,
+    DateTimeOffset? ReturnedAt,
+    string? ReturnedByUserId,
+    bool IsActive);
+
+public record MaintenanceRecordDto(
+    Guid Id,
+    Guid AssetId,
+    string Description,
+    string PerformedBy,
+    string Status,
+    DateTimeOffset ScheduledAt,
+    DateTimeOffset? CompletedAt,
+    DateTimeOffset? CancelledAt,
+    string? ResolutionNotes,
+    string? CancellationReason);
+
+public record AssetIssueDto(
+    Guid Id,
+    Guid AssetId,
+    string ReportedBy,
+    string Description,
+    string Status,
+    DateTimeOffset ReportedAt,
+    DateTimeOffset? ResolvedAt,
+    DateTimeOffset? ClosedAt,
+    string? ResolutionNotes);

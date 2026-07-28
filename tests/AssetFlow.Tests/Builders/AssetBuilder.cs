@@ -15,7 +15,7 @@ public class AssetBuilder
     public AssetBuilder InCategory(Guid id) { _categoryId = id; return this; }
 
     public Asset Build() =>
-        Asset.Create(AssetTag.Create(_tag), _name, _categoryId, _vendorId);
+        Asset.Create(AssetTag.Create(_tag), _name, _vendorId, _categoryId);
 
     public Asset BuildAssigned()
     {

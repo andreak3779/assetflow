@@ -1,7 +1,7 @@
 using AssetFlow.Domain.Entities;
 using AssetFlow.Domain.ValueObjects;
 
-namespace AssetFlow.Infrastructure.Repositories;
+namespace AssetFlow.Application.Abstractions;
 
 public interface IAssetRepository
 {

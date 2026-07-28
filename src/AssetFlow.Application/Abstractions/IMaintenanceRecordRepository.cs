@@ -1,6 +1,6 @@
 using AssetFlow.Domain.Entities;
 
-namespace AssetFlow.Infrastructure.Repositories;
+namespace AssetFlow.Application.Abstractions;
 
 public interface IMaintenanceRecordRepository
 {

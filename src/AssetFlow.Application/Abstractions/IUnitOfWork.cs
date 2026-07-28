@@ -1,4 +1,4 @@
-namespace AssetFlow.Infrastructure.Repositories;
+namespace AssetFlow.Application.Abstractions;
 
 public interface IUnitOfWork
 {
@@ -7,6 +7,7 @@ public interface IUnitOfWork
     IEmployeeRepository Employees { get; }
     IVendorRepository Vendors { get; }
     ICategoryRepository Categories { get; }
+    IDepartmentRepository Departments { get; }
     IMaintenanceRecordRepository MaintenanceRecords { get; }
     IAssetIssueRepository AssetIssues { get; }
 

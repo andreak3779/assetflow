@@ -12,8 +12,17 @@ public class Asset
     public AssetStatus Status { get; private set; } = AssetStatus.Available;
     public Guid? VendorId { get; private set; }
 
+    // Parameterless ctor required by EF Core for materialization.
+    // Domain code must use the static Create factory.
+    private Asset()
+    {
+        Tag = null!;
+        Name = null!;
+    }
+
     private Asset(AssetTag tag, string name, Guid? vendorId)
     {
+        Id = Guid.NewGuid();
         Tag = tag;
         Name = name;
         VendorId = vendorId;
@@ -66,8 +75,11 @@ public class Asset
     }
     public void Return()
     {
-        if (Status != AssetStatus.Assigned)
-            throw new InvalidStatusTransitionException();
+        // Asset can return to inventory from either Assigned (end of assignment)
+        // or UnderMaintenance (end of maintenance).
+        if (Status != AssetStatus.Assigned && Status != AssetStatus.UnderMaintenance)
+            throw new InvalidStatusTransitionException(
+                $"Cannot return an asset in status '{Status}' to inventory.");
 
         Status = AssetStatus.Available;
     }
