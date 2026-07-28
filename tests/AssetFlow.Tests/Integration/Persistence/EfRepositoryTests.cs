@@ -132,4 +132,99 @@ public class EfRepositoryTests : IClassFixture<DbContextFixture>
         var check = await uow.Assets.TagExistsAsync(AssetTag.Create("AST-90003"));
         check.Should().BeTrue();
     }
+
+    [Fact]
+    public async Task GetDashboardSummaryHandler_AggregatesViaSql()
+    {
+        // Use a fresh in-memory-style isolated DB so counts are exact.
+        var isolatedDbPath = Path.Combine(Path.GetTempPath(),
+            $"assetflow-isolated-dash-{Guid.NewGuid():N}.db");
+
+        try
+        {
+            var options = new DbContextOptionsBuilder<AssetFlowDbContext>()
+                .UseSqlite($"Data Source={isolatedDbPath}")
+                .Options;
+            using (var ctx = new AssetFlowDbContext(options))
+            {
+                ctx.Database.Migrate();
+
+                var category = Category.Create("Dashboard Cat", "for tests");
+                ctx.Categories.Add(category);
+                await ctx.SaveChangesAsync();
+
+                ctx.Assets.Add(Asset.Create(AssetTag.Create("AST-80001"), "Available", null, category.Id));
+                var assigned = Asset.Create(AssetTag.Create("AST-80002"), "Assigned", null, category.Id);
+                assigned.AssignTo(assigned.Id);
+                ctx.Assets.Add(assigned);
+                await ctx.SaveChangesAsync();
+
+                var assetForIssue = ctx.Assets.First(a => a.Tag.Value == "AST-80001");
+                ctx.AssetIssues.Add(AssetIssue.Create(assetForIssue.Id, "tester", "Test issue", new AssetFlow.Tests.Fakes.FakeDateTimeProvider()));
+                await ctx.SaveChangesAsync();
+            }
+
+            var uow = CreateIsolatedUnitOfWork(options);
+            var handler = new GetDashboardSummaryHandler(uow);
+            var summary = await handler.Handle(new GetDashboardSummaryQuery(), default);
+
+            summary.TotalAssets.Should().Be(2);
+            summary.AvailableAssets.Should().Be(1);
+            summary.AssignedAssets.Should().Be(1);
+            summary.OpenIssues.Should().Be(1);
+            summary.ActiveAssignments.Should().Be(0);
+        }
+        finally
+        {
+            try { if (File.Exists(isolatedDbPath)) File.Delete(isolatedDbPath); } catch { }
+        }
+    }
+
+    [Fact]
+    public async Task GetAssetsHandler_FiltersViaSql()
+    {
+        var isolatedDbPath = Path.Combine(Path.GetTempPath(),
+            $"assetflow-isolated-assets-{Guid.NewGuid():N}.db");
+
+        try
+        {
+            var options = new DbContextOptionsBuilder<AssetFlowDbContext>()
+                .UseSqlite($"Data Source={isolatedDbPath}")
+                .Options;
+            using (var ctx = new AssetFlowDbContext(options))
+            {
+                ctx.Database.Migrate();
+
+                var category = Category.Create("Filter Cat", "for tests");
+                ctx.Categories.Add(category);
+                await ctx.SaveChangesAsync();
+
+                ctx.Assets.Add(Asset.Create(AssetTag.Create("AST-80101"), "A1", null, category.Id));
+                ctx.Assets.Add(Asset.Create(AssetTag.Create("AST-80102"), "A2", null, category.Id));
+                var assigned = Asset.Create(AssetTag.Create("AST-80103"), "A3", null, category.Id);
+                assigned.AssignTo(assigned.Id);
+                ctx.Assets.Add(assigned);
+                await ctx.SaveChangesAsync();
+            }
+
+            var uow = CreateIsolatedUnitOfWork(options);
+            var handler = new GetAssetsHandler(uow);
+            var result = await handler.Handle(
+                new GetAssetsQuery(AssetStatus.Available, null, 1, 50), default);
+
+            result.TotalCount.Should().Be(2);
+            result.Items.Should().OnlyContain(a => a.Status == AssetStatus.Available);
+        }
+        finally
+        {
+            try { if (File.Exists(isolatedDbPath)) File.Delete(isolatedDbPath); } catch { }
+        }
+    }
+
+    private static AssetFlow.Infrastructure.Repositories.UnitOfWork CreateIsolatedUnitOfWork(
+        DbContextOptions<AssetFlowDbContext> options)
+    {
+        var ctx = new AssetFlowDbContext(options);
+        return new AssetFlow.Infrastructure.Repositories.UnitOfWork(ctx);
+    }
 }

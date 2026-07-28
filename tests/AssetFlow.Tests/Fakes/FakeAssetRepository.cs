@@ -1,4 +1,5 @@
 using AssetFlow.Domain.Entities;
+using AssetFlow.Domain.Enums;
 using AssetFlow.Domain.ValueObjects;
 using AssetFlow.Application.Abstractions;
 
@@ -28,6 +29,43 @@ public class FakeAssetRepository : IAssetRepository
 
     public Task<bool> TagExistsAsync(AssetTag tag, CancellationToken cancellationToken = default)
         => Task.FromResult(_store.Any(a => a.Tag.Value == tag.Value));
+
+    public Task<IReadOnlyList<Asset>> GetFilteredPagedAsync(
+        AssetStatus? status,
+        Guid? categoryId,
+        int pageNumber,
+        int pageSize,
+        CancellationToken cancellationToken = default)
+    {
+        var q = _store.AsQueryable();
+        if (status.HasValue) q = q.Where(a => a.Status == status.Value);
+        if (categoryId.HasValue) q = q.Where(a => a.CategoryId == categoryId.Value);
+        var items = q
+            .OrderBy(a => a.Tag.Value)
+            .Skip((pageNumber - 1) * pageSize)
+            .Take(pageSize)
+            .ToList();
+        return Task.FromResult<IReadOnlyList<Asset>>(items);
+    }
+
+    public Task<int> GetFilteredCountAsync(
+        AssetStatus? status,
+        Guid? categoryId,
+        CancellationToken cancellationToken = default)
+    {
+        var q = _store.AsQueryable();
+        if (status.HasValue) q = q.Where(a => a.Status == status.Value);
+        if (categoryId.HasValue) q = q.Where(a => a.CategoryId == categoryId.Value);
+        return Task.FromResult(q.Count());
+    }
+
+    public Task<Dictionary<AssetStatus, int>> GetCountByStatusAsync(CancellationToken cancellationToken = default)
+    {
+        var result = new Dictionary<AssetStatus, int>();
+        foreach (AssetStatus status in Enum.GetValues<AssetStatus>())
+            result[status] = _store.Count(a => a.Status == status);
+        return Task.FromResult(result);
+    }
 
     public Task AddAsync(Asset asset, CancellationToken cancellationToken = default)
     {

@@ -6,6 +6,9 @@
 # dotenv files
 .env
 
+# Stray dotnet build artifacts (project.assets.json + scratch dirs)
+src/*.Repositories/
+
 # User-specific files
 *.rsuser
 *.suo
@@ -480,5 +483,4 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
-* . d b  
- 
+*.db

@@ -17,6 +17,9 @@ public class FakeAssetAssignmentRepository : IAssetAssignmentRepository
     public Task<AssetAssignment?> GetActiveByEmployeeIdAsync(Guid employeeId, CancellationToken cancellationToken = default)
         => Task.FromResult(_store.FirstOrDefault(a => a.EmployeeId == employeeId && a.IsActive));
 
+    public Task<int> GetActiveCountAsync(CancellationToken cancellationToken = default)
+        => Task.FromResult(_store.Count(a => a.IsActive));
+
     public Task AddAsync(AssetAssignment assignment, CancellationToken cancellationToken = default)
     {
         _store.Add(assignment);

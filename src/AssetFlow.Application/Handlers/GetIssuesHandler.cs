@@ -7,9 +7,8 @@ namespace AssetFlow.Application.Handlers;
 
 /// <summary>
 /// Query handler for a paged list of asset issues, optionally filtered by
-/// status and asset id. Reads through <see cref="IAssetIssueRepository.GetByAssetIdAsync"/>
-/// when the caller provides an asset id; otherwise it falls back to a thin
-/// aggregation across the Unit of Work.
+/// status and asset id. Uses the repository's <c>GetAllAsync</c> /
+/// <c>GetByAssetIdAsync</c> methods depending on the filter combination.
 /// </summary>
 public class GetIssuesHandler : IRequestHandler<GetIssuesQuery, PagedResultDto<AssetIssueDto>>
 {
@@ -23,33 +22,26 @@ public class GetIssuesHandler : IRequestHandler<GetIssuesQuery, PagedResultDto<A
         var page = Math.Max(1, request.PageNumber);
         var size = Math.Clamp(request.PageSize, 1, 200);
 
-        // When the caller filters by asset, use the existing repository method.
-        // Otherwise we read via IUnitOfWork and project — the IAssetIssueRepository
-        // currently has no GetAllAsync, so a future refactor will add it.
-        if (request.AssetId is { } assetId)
-        {
-            var issuesForAsset = await _uow.AssetIssues.GetByAssetIdAsync(assetId, cancellationToken);
-            var filtered = issuesForAsset
-                .Where(i => request.Status is null ||
-                            i.Status.ToString() == request.Status.ToString())
-                .ToList();
+        // Pick the narrowest repository method based on the filter combination.
+        IReadOnlyList<Domain.Entities.AssetIssue> issues = request.AssetId is { } assetId
+            ? await _uow.AssetIssues.GetByAssetIdAsync(assetId, cancellationToken)
+            : await _uow.AssetIssues.GetAllAsync(request.Status, cancellationToken);
 
-            var total = filtered.Count;
-            var items = filtered
-                .Skip((page - 1) * size)
-                .Take(size)
-                .Select(i => new AssetIssueDto(
-                    i.Id, i.AssetId, i.ReportedBy, i.Description,
-                    i.Status.ToString(), i.ReportedAt, i.ResolvedAt, i.ClosedAt,
-                    i.ResolutionNotes))
-                .ToList();
+        // If a status filter was given and we used GetByAssetId, we still need to filter
+        // by status (the per-asset method doesn't take a status filter).
+        if (request.Status is { } status && request.AssetId is not null)
+            issues = issues.Where(i => i.Status == status).ToList();
 
-            return new PagedResultDto<AssetIssueDto>(items, total, page, size);
-        }
+        var total = issues.Count;
+        var items = issues
+            .Skip((page - 1) * size)
+            .Take(size)
+            .Select(i => new AssetIssueDto(
+                i.Id, i.AssetId, i.ReportedBy, i.Description,
+                i.Status.ToString(), i.ReportedAt, i.ResolvedAt, i.ClosedAt,
+                i.ResolutionNotes))
+            .ToList();
 
-        // No asset filter — the current repository signature can't list
-        // across all assets, so we return an empty result for now. The
-        // query record still validates; the API will surface this gap.
-        return new PagedResultDto<AssetIssueDto>(Array.Empty<AssetIssueDto>(), 0, page, size);
+        return new PagedResultDto<AssetIssueDto>(items, total, page, size);
     }
 }

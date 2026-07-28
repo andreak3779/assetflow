@@ -31,6 +31,9 @@ public class AssetAssignmentRepository : IAssetAssignmentRepository
         => await _db.AssetAssignments
             .FirstOrDefaultAsync(a => a.EmployeeId == employeeId && a.ReturnedAt == null, cancellationToken);
 
+    public Task<int> GetActiveCountAsync(CancellationToken cancellationToken = default)
+        => _db.AssetAssignments.CountAsync(a => a.ReturnedAt == null, cancellationToken);
+
     public async Task AddAsync(AssetAssignment assignment, CancellationToken cancellationToken = default)
         => await _db.AssetAssignments.AddAsync(assignment, cancellationToken);
 

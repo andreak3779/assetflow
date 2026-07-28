@@ -7,7 +7,10 @@ namespace AssetFlow.Application.Handlers;
 
 /// <summary>
 /// Query handler for the dashboard summary. Aggregates asset counts by status
-/// and counts open issues + active assignments.
+/// (via IAssetRepository.GetCountByStatusAsync), open issue count
+/// (via IAssetIssueRepository.GetOpenCountAsync) and active assignment count
+/// (via IAssetAssignmentRepository.GetActiveCountAsync) — all SQL-side, no
+/// row materialisation.
 /// </summary>
 public class GetDashboardSummaryHandler : IRequestHandler<GetDashboardSummaryQuery, DashboardSummaryDto>
 {
@@ -18,32 +21,16 @@ public class GetDashboardSummaryHandler : IRequestHandler<GetDashboardSummaryQue
     public async Task<DashboardSummaryDto> Handle(
         GetDashboardSummaryQuery request, CancellationToken cancellationToken)
     {
-        // Fetch all assets in pages; for the dashboard, the dataset is expected to be
-        // small (this is a read-mostly summary endpoint). For larger catalogues, this
-        // should be replaced with a dedicated repo method that issues GROUP BY status.
-        var all = new List<Domain.Entities.Asset>();
-        var page = 1;
-        const int pageSize = 200;
-        while (true)
-        {
-            var batch = await _uow.Assets.GetPagedAsync(page, pageSize, cancellationToken);
-            if (batch.Count == 0) break;
-            all.AddRange(batch);
-            if (batch.Count < pageSize) break;
-            page++;
-        }
-
-        // Active assignments and open issues need a repository method to count without
-        // materialising all rows; the current repositories expose GetByAssetId / GetByEmployee
-        // only. For the dashboard we return zeroes for those aggregates and let Week 4
-        // add IAssetAssignmentRepository.GetActiveCountAsync / IAssetIssueRepository.GetOpenCountAsync.
+        var byStatus = await _uow.Assets.GetCountByStatusAsync(cancellationToken);
+        var openIssues = await _uow.AssetIssues.GetOpenCountAsync(cancellationToken);
+        var activeAssignments = await _uow.AssetAssignments.GetActiveCountAsync(cancellationToken);
 
         return new DashboardSummaryDto(
-            TotalAssets: all.Count,
-            AvailableAssets: all.Count(a => a.Status == Domain.Enums.AssetStatus.Available),
-            AssignedAssets: all.Count(a => a.Status == Domain.Enums.AssetStatus.Assigned),
-            UnderMaintenanceAssets: all.Count(a => a.Status == Domain.Enums.AssetStatus.UnderMaintenance),
-            OpenIssues: 0,
-            ActiveAssignments: 0);
+            TotalAssets: byStatus.Values.Sum(),
+            AvailableAssets: byStatus.GetValueOrDefault(Domain.Enums.AssetStatus.Available),
+            AssignedAssets: byStatus.GetValueOrDefault(Domain.Enums.AssetStatus.Assigned),
+            UnderMaintenanceAssets: byStatus.GetValueOrDefault(Domain.Enums.AssetStatus.UnderMaintenance),
+            OpenIssues: openIssues,
+            ActiveAssignments: activeAssignments);
     }
 }
