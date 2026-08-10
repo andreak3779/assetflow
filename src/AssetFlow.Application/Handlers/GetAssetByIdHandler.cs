@@ -28,10 +28,10 @@ public class GetAssetByIdHandler : IRequestHandler<GetAssetByIdQuery, AssetDetai
             Status: asset.Status,
             CategoryId: asset.CategoryId,
             VendorId: asset.VendorId,
-            SerialNumber: null,    // not yet tracked on the entity
-            Model: null,           // not yet tracked on the entity
-            PurchaseDate: null,    // not yet tracked on the entity
-            WarrantyExpiresAt: null,
-            Notes: null);
+            SerialNumber: asset.SerialNumber,
+            Model: asset.Model,
+            PurchaseDate: asset.PurchaseDate,
+            WarrantyExpiresAt: asset.WarrantyExpiresAt,
+            Notes: asset.Notes);
     }
 }

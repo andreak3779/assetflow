@@ -1,6 +1,7 @@
 using AssetFlow.Application.Commands;
 using AssetFlow.Application.Handlers;
 using AssetFlow.Domain.Enums;
+using AssetFlow.Domain.Exceptions;
 using AssetFlow.Tests.Builders;
 using AssetFlow.Tests.Fakes;
 using FluentAssertions;
@@ -54,7 +55,7 @@ public class ReturnAssetHandlerTests
     }
 
     [Fact]
-    public async Task Handle_WhenNoActiveAssignment_ShouldThrowKeyNotFoundExceptionAndNotSave()
+    public async Task Handle_WhenNoActiveAssignment_ShouldThrowAssetNotAvailableExceptionAndNotSave()
     {
         // Asset is Available (no assignment) — nothing to return.
         var asset = new AssetBuilder().Build();
@@ -64,16 +65,16 @@ public class ReturnAssetHandlerTests
 
         var act = async () => await CreateHandler().Handle(command, default);
 
-        await act.Should().ThrowAsync<KeyNotFoundException>();
+        await act.Should().ThrowAsync<AssetNotAvailableException>();
         _uow.SaveChangesCallCount.Should().Be(0);
     }
 
     [Fact]
-    public async Task Handle_WhenAssignmentAlreadyReturned_ShouldThrowInvalidOperationExceptionAndNotSave()
+    public async Task Handle_WhenAssignmentAlreadyReturned_ShouldThrowAssetNotAvailableExceptionAndNotSave()
     {
-        // Asset is still Assigned in domain (since AssetAssignment.Close just marks the assignment
+        // Asset is still Assigned in domain (since AssetAssignment.Return just marks the assignment
         // closed, not the asset), but the active assignment is gone — handler should treat this
-        // as "no active assignment" and throw KeyNotFoundException, not save anything.
+        // as "no active assignment" and throw AssetNotAvailableException, not save anything.
         var asset = new AssetBuilder().BuildAssigned();
         await _uow.Assets.AddAsync(asset);
 
@@ -84,7 +85,7 @@ public class ReturnAssetHandlerTests
 
         var act = async () => await CreateHandler().Handle(command, default);
 
-        await act.Should().ThrowAsync<KeyNotFoundException>();
+        await act.Should().ThrowAsync<AssetNotAvailableException>();
         _uow.SaveChangesCallCount.Should().Be(0);
     }
 }

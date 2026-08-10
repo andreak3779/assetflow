@@ -22,6 +22,15 @@ public class AssetIssueRepository : IAssetIssueRepository
             .OrderByDescending(i => i.ReportedAt)
             .ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<AssetIssue>> GetByAssetIdAndStatusAsync(
+        Guid assetId,
+        AssetIssueStatus status,
+        CancellationToken cancellationToken = default)
+        => await _db.AssetIssues
+            .Where(i => i.AssetId == assetId && i.Status == status)
+            .OrderByDescending(i => i.ReportedAt)
+            .ToListAsync(cancellationToken);
+
     public async Task<IReadOnlyList<AssetIssue>> GetAllAsync(
         AssetIssueStatus? status = null,
         CancellationToken cancellationToken = default)

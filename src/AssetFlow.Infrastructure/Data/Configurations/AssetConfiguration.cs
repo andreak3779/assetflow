@@ -36,6 +36,10 @@ public class AssetConfiguration : IEntityTypeConfiguration<Asset>
             .HasMaxLength(32)
             .IsRequired();
 
+        builder.Property(a => a.SerialNumber).HasMaxLength(100);
+        builder.Property(a => a.Model).HasMaxLength(100);
+        builder.Property(a => a.Notes).HasMaxLength(2000);
+
         // FKs — restrict to prevent cascading deletes through the asset graph.
         builder.HasOne<Category>()
             .WithMany()

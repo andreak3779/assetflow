@@ -15,6 +15,13 @@ public class FakeAssetIssueRepository : IAssetIssueRepository
         => Task.FromResult<IReadOnlyList<AssetIssue>>(
             _store.Where(i => i.AssetId == assetId).ToList());
 
+    public Task<IReadOnlyList<AssetIssue>> GetByAssetIdAndStatusAsync(
+        Guid assetId,
+        AssetIssueStatus status,
+        CancellationToken cancellationToken = default)
+        => Task.FromResult<IReadOnlyList<AssetIssue>>(
+            _store.Where(i => i.AssetId == assetId && i.Status == status).ToList());
+
     public Task<IReadOnlyList<AssetIssue>> GetAllAsync(
         AssetIssueStatus? status = null,
         CancellationToken cancellationToken = default)

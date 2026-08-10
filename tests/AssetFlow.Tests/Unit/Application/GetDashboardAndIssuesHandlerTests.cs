@@ -43,7 +43,7 @@ public class GetDashboardSummaryHandlerTests
         await _uow.Assets.AddAsync(new AssetBuilder().WithTag("AST-00012").BuildAssigned());
         await _uow.Assets.AddAsync(new AssetBuilder().WithTag("AST-00013").Build());
         var maint = new AssetBuilder().WithTag("AST-00014").Build();
-        maint.SendToMaintenance(maint.Id);
+        maint.SendToMaintenance();
         await _uow.Assets.AddAsync(maint);
 
         var result = await CreateHandler().Handle(new GetDashboardSummaryQuery(), default);
@@ -142,6 +142,26 @@ public class GetIssuesHandlerTests
         result.TotalCount.Should().Be(1);
         result.Items.Should().HaveCount(1);
         result.Items.Single().Status.Should().Be("InProgress");
+    }
+
+    [Fact]
+    public async Task Handle_WithAssetAndStatusFilter_ShouldCombineFiltersViaRepoMethod()
+    {
+        // Asset A has 1 Open + 1 InProgress.
+        var assetA = Guid.NewGuid();
+        await _uow.AssetIssues.AddAsync(new AssetIssueBuilder().ForAsset(assetA).Build());
+        await _uow.AssetIssues.AddAsync(new AssetIssueBuilder().ForAsset(assetA).BuildInProgress());
+
+        // Asset B has 1 Open (should be excluded by the asset filter).
+        await _uow.AssetIssues.AddAsync(new AssetIssueBuilder().ForAsset(Guid.NewGuid()).Build());
+
+        var result = await CreateHandler().Handle(
+            new GetIssuesQuery(AssetIssueStatus.Open, assetA, 1, 50), default);
+
+        result.TotalCount.Should().Be(1);
+        result.Items.Should().HaveCount(1);
+        result.Items.Single().AssetId.Should().Be(assetA);
+        result.Items.Single().Status.Should().Be("Open");
     }
 
     [Fact]

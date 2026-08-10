@@ -49,7 +49,7 @@ public class EfRepositoryTests : IClassFixture<DbContextFixture>
             await ctx.SaveChangesAsync();
             assetId = asset.Id;
 
-            var employee = Employee.Create("Jane", "Doe", "jane@example.com");
+            var employee = Employee.Create("Jane", "Doe", "jane@example.com", AssetFlow.Domain.ValueObjects.EmployeeNumber.Create("EMP-90001"));
             ctx.Employees.Add(employee);
             await ctx.SaveChangesAsync();
             employeeId = employee.EmployeeID;

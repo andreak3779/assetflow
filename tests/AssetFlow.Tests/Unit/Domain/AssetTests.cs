@@ -106,16 +106,75 @@ public class AssetTests
         var act = () => asset.Dispose();
         act.Should().Throw<InvalidStatusTransitionException>();
     }
-}
 
-internal static class AssetTestExtensions
-{
-    public static void SendToMaintenance(this Asset asset)
+    // --- UpdateDetails ---
+
+    [Fact]
+    public void UpdateDetails_WithAllFields_ShouldPopulateAsset()
     {
-        var property = typeof(Asset).GetProperty(
-            "Status",
-            System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance);
-        var setter = property?.GetSetMethod(nonPublic: true);
-        setter?.Invoke(asset, new object[] { AssetStatus.UnderMaintenance });
+        var asset = CreateAvailableAsset();
+        var categoryId = Guid.NewGuid();
+        var purchaseDate = DateTimeOffset.UtcNow.AddYears(-1);
+        var warranty = DateTimeOffset.UtcNow.AddYears(2);
+
+        asset.UpdateDetails(
+            name: "Renamed Laptop",
+            vendorId: Guid.NewGuid(),
+            categoryId: categoryId,
+            serialNumber: "SN-12345",
+            model: "Latitude 5540",
+            purchaseDate: purchaseDate,
+            warrantyExpiresAt: warranty,
+            notes: "Refurbished");
+
+        asset.Name.Should().Be("Renamed Laptop");
+        asset.CategoryId.Should().Be(categoryId);
+        asset.SerialNumber.Should().Be("SN-12345");
+        asset.Model.Should().Be("Latitude 5540");
+        asset.PurchaseDate.Should().Be(purchaseDate);
+        asset.WarrantyExpiresAt.Should().Be(warranty);
+        asset.Notes.Should().Be("Refurbished");
+    }
+
+    [Fact]
+    public void UpdateDetails_WithBlankName_ShouldThrowArgumentException()
+    {
+        var asset = CreateAvailableAsset();
+        var act = () => asset.UpdateDetails(
+            name: " ",
+            vendorId: null,
+            categoryId: Guid.NewGuid(),
+            serialNumber: null, model: null,
+            purchaseDate: null, warrantyExpiresAt: null, notes: null);
+        act.Should().Throw<ArgumentException>().WithMessage("*Name*");
+    }
+
+    [Fact]
+    public void UpdateDetails_WithEmptyCategoryId_ShouldThrowArgumentException()
+    {
+        var asset = CreateAvailableAsset();
+        var act = () => asset.UpdateDetails(
+            name: "Laptop",
+            vendorId: null,
+            categoryId: Guid.Empty,
+            serialNumber: null, model: null,
+            purchaseDate: null, warrantyExpiresAt: null, notes: null);
+        act.Should().Throw<ArgumentException>().WithMessage("*CategoryId*");
+    }
+
+    [Fact]
+    public void UpdateDetails_ShouldNotChangeStatus()
+    {
+        var asset = CreateAvailableAsset();
+        var originalStatus = asset.Status;
+
+        asset.UpdateDetails(
+            name: "Laptop",
+            vendorId: null,
+            categoryId: Guid.NewGuid(),
+            serialNumber: null, model: null,
+            purchaseDate: null, warrantyExpiresAt: null, notes: null);
+
+        asset.Status.Should().Be(originalStatus);
     }
 }

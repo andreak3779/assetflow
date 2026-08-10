@@ -17,6 +17,18 @@ public class EmployeeConfiguration : IEntityTypeConfiguration<Employee>
 
         builder.HasKey(e => e.EmployeeID);
 
+        // EmployeeNumber is a value object — own it as a single column with a unique index.
+        builder.OwnsOne(e => e.EmployeeNumber, en =>
+        {
+            en.Property(x => x.Value)
+                .HasColumnName("EmployeeNumber")
+                .HasMaxLength(20)
+                .IsRequired();
+            en.HasIndex(x => x.Value)
+                .IsUnique()
+                .HasDatabaseName("IX_Employees_EmployeeNumber");
+        });
+
         builder.Property(e => e.FirstName).HasMaxLength(100).IsRequired();
         builder.Property(e => e.LastName).HasMaxLength(100).IsRequired();
         builder.Property(e => e.Email).HasMaxLength(256).IsRequired();

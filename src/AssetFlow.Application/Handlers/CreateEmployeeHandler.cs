@@ -1,13 +1,15 @@
 using AssetFlow.Application.Abstractions;
 using AssetFlow.Application.Commands;
 using AssetFlow.Domain.Entities;
+using AssetFlow.Domain.ValueObjects;
 using MediatR;
 
 namespace AssetFlow.Application.Handlers;
 
 /// <summary>
 /// Creates a new <see cref="Employee"/>. Domain factory validates
-/// first name, last name, and email are non-empty.
+/// first name, last name, and email are non-empty and constructs the
+/// <see cref="EmployeeNumber"/> value object.
 /// </summary>
 public class CreateEmployeeHandler : IRequestHandler<CreateEmployeeCommand, Guid>
 {
@@ -20,7 +22,8 @@ public class CreateEmployeeHandler : IRequestHandler<CreateEmployeeCommand, Guid
 
     public async Task<Guid> Handle(CreateEmployeeCommand request, CancellationToken cancellationToken)
     {
-        var employee = Employee.Create(request.FirstName, request.LastName, request.Email);
+        var employeeNumber = EmployeeNumber.Create(request.EmployeeNumber);
+        var employee = Employee.Create(request.FirstName, request.LastName, request.Email, employeeNumber);
 
         await _uow.Employees.AddAsync(employee, cancellationToken);
         await _uow.SaveChangesAsync(cancellationToken);

@@ -11,6 +11,11 @@ public class Asset
     public Guid CategoryId { get; private set; } = Guid.NewGuid();
     public AssetStatus Status { get; private set; } = AssetStatus.Available;
     public Guid? VendorId { get; private set; }
+    public string? SerialNumber { get; private set; }
+    public string? Model { get; private set; }
+    public DateTimeOffset? PurchaseDate { get; private set; }
+    public DateTimeOffset? WarrantyExpiresAt { get; private set; }
+    public string? Notes { get; private set; }
 
     // Parameterless ctor required by EF Core for materialization.
     // Domain code must use the static Create factory.
@@ -20,37 +25,71 @@ public class Asset
         Name = null!;
     }
 
-    private Asset(AssetTag tag, string name, Guid? vendorId)
+    private Asset(AssetTag tag, string name, Guid? vendorId, Guid categoryId)
     {
         Id = Guid.NewGuid();
         Tag = tag;
         Name = name;
         VendorId = vendorId;
-    }
-    public static Asset Create(AssetTag tag, string name, Guid? vendorId)
-    {
-        return new Asset(tag, name, vendorId);
-    }
-    public static Asset Create(AssetTag tag, string name, Guid? vendorId, Guid? categoryId)
-    {
-        Asset asset = Create(tag, name, vendorId);
-        asset.CategoryId = categoryId ?? Guid.NewGuid();
-        // Validation logic can be added here if needed
-        return asset;
+        CategoryId = categoryId;
     }
 
-    public void AssignTo(Guid Id)
+    /// <summary>
+    /// Creates a new asset. The category id is required (FK constraint);
+    /// pass <see cref="Guid.Empty"/> only when the asset is intentionally
+    /// uncategorised — callers should resolve a real category id first.
+    /// </summary>
+    public static Asset Create(AssetTag tag, string name, Guid? vendorId, Guid categoryId)
+    {
+        if (categoryId == Guid.Empty)
+            throw new ArgumentException("CategoryId must be a non-empty Guid.", nameof(categoryId));
+
+        return new Asset(tag, name, vendorId, categoryId);
+    }
+
+    /// <summary>
+    /// Updates the freely-editable descriptive fields on an asset. Status
+    /// transitions are intentionally excluded — those go through the
+    /// state machine methods (<see cref="AssignTo"/>, <see cref="Return"/>,
+    /// <see cref="SendToMaintenance"/>, <see cref="Retire"/>, <see cref="Dispose"/>).
+    /// </summary>
+    public void UpdateDetails(
+        string name,
+        Guid? vendorId,
+        Guid categoryId,
+        string? serialNumber,
+        string? model,
+        DateTimeOffset? purchaseDate,
+        DateTimeOffset? warrantyExpiresAt,
+        string? notes)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            throw new ArgumentException("Name cannot be null or empty.", nameof(name));
+        if (categoryId == Guid.Empty)
+            throw new ArgumentException("CategoryId must be a non-empty Guid.", nameof(categoryId));
+
+        Name = name;
+        VendorId = vendorId;
+        CategoryId = categoryId;
+        SerialNumber = serialNumber;
+        Model = model;
+        PurchaseDate = purchaseDate;
+        WarrantyExpiresAt = warrantyExpiresAt;
+        Notes = notes;
+    }
+
+    public void AssignTo(Guid employeeId)
     {
         if (Status == AssetStatus.Assigned)
-            throw new AssetAlreadyAssignedException(Id);
+            throw new AssetAlreadyAssignedException(employeeId);
 
         if (Status != AssetStatus.Available)
-            throw new AssetNotAvailableException(Id);
+            throw new AssetNotAvailableException(employeeId);
 
         Status = AssetStatus.Assigned;
     }
 
-    public void SendToMaintenance(Guid Id)
+    public void SendToMaintenance()
     {
         if (Status == AssetStatus.UnderMaintenance)
             throw new AssetNotAvailableException();

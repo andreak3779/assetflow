@@ -19,18 +19,27 @@ public class GetIssuesHandler : IRequestHandler<GetIssuesQuery, PagedResultDto<A
     public async Task<PagedResultDto<AssetIssueDto>> Handle(
         GetIssuesQuery request, CancellationToken cancellationToken)
     {
-        var page = Math.Max(1, request.PageNumber);
-        var size = Math.Clamp(request.PageSize, 1, 200);
+        // Validation lives in GetIssuesQueryValidator (see Application/Validators).
+        // Pipeline behaviour runs validators before the handler — invalid input
+        // throws FluentValidation.ValidationException and never reaches us.
+        var page = request.PageNumber;
+        var size = request.PageSize;
 
         // Pick the narrowest repository method based on the filter combination.
-        IReadOnlyList<Domain.Entities.AssetIssue> issues = request.AssetId is { } assetId
-            ? await _uow.AssetIssues.GetByAssetIdAsync(assetId, cancellationToken)
-            : await _uow.AssetIssues.GetAllAsync(request.Status, cancellationToken);
-
-        // If a status filter was given and we used GetByAssetId, we still need to filter
-        // by status (the per-asset method doesn't take a status filter).
-        if (request.Status is { } status && request.AssetId is not null)
-            issues = issues.Where(i => i.Status == status).ToList();
+        // When both assetId and status are supplied, the new combined method pushes
+        // the filter into SQL; otherwise we use the existing single-filter methods.
+        IReadOnlyList<Domain.Entities.AssetIssue> issues =
+            (request.AssetId, request.Status) switch
+            {
+                ({ } assetId, { } status) =>
+                    await _uow.AssetIssues.GetByAssetIdAndStatusAsync(assetId, status, cancellationToken),
+                ({ } assetId, null) =>
+                    await _uow.AssetIssues.GetByAssetIdAsync(assetId, cancellationToken),
+                (null, { } status) =>
+                    await _uow.AssetIssues.GetAllAsync(status, cancellationToken),
+                (null, null) =>
+                    await _uow.AssetIssues.GetAllAsync(null, cancellationToken),
+            };
 
         var total = issues.Count;
         var items = issues

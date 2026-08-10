@@ -27,7 +27,7 @@ public class CompleteMaintenanceHandlerTests
     {
         // Arrange
         var asset = new AssetBuilder().Build();
-        asset.SendToMaintenance(asset.Id);
+        asset.SendToMaintenance();
         await _uow.Assets.AddAsync(asset);
 
         var record = new MaintenanceRecordBuilder().ForAsset(asset.Id).Build();
@@ -66,7 +66,7 @@ public class CompleteMaintenanceHandlerTests
     {
         // Asset is UnderMaintenance (record exists)
         var asset = new AssetBuilder().Build();
-        asset.SendToMaintenance(asset.Id);
+        asset.SendToMaintenance();
         await _uow.Assets.AddAsync(asset);
 
         // Record already completed

@@ -75,7 +75,7 @@ public class AssignAssetHandlerTests
     public async Task Handle_WhenAssetUnderMaintenance_ShouldThrowAssetNotAvailableExceptionAndNotSave()
     {
         var asset = new AssetBuilder().Build();
-        asset.SendToMaintenance(asset.Id);
+        asset.SendToMaintenance();
         await _uow.Assets.AddAsync(asset);
 
         var command = new AssignAssetCommand(asset.Id, Guid.NewGuid(), "user");

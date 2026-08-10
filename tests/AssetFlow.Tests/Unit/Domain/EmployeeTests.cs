@@ -28,6 +28,7 @@ public class EmployeeTests
         // Assert
         employee.Should().NotBeNull();
         employee.EmployeeID.Should().NotBeEmpty();
+        employee.EmployeeNumber.Value.Should().Be("EMP-00001");
         employee.FirstName.Should().Be("John");
         employee.LastName.Should().Be("Doe");
         employee.Email.Should().Be("john.doe@example.com");
@@ -43,6 +44,14 @@ public class EmployeeTests
 
         // Assert
         employee1.EmployeeID.Should().NotBe(employee2.EmployeeID);
+    }
+
+    [Fact]
+    public void Create_WithNullEmployeeNumber_ShouldThrowArgumentNullException()
+    {
+        var act = () => Employee.Create("John", "Doe", "john@example.com", null!);
+
+        act.Should().Throw<ArgumentNullException>();
     }
 
     [Fact]
@@ -67,6 +76,7 @@ public class EmployeeTests
         var originalFirstName = employee.FirstName;
         var originalLastName = employee.LastName;
         var originalEmail = employee.Email;
+        var originalNumber = employee.EmployeeNumber;
 
         // Act
         employee.Deactivate();
@@ -76,5 +86,6 @@ public class EmployeeTests
         employee.FirstName.Should().Be(originalFirstName);
         employee.LastName.Should().Be(originalLastName);
         employee.Email.Should().Be(originalEmail);
+        employee.EmployeeNumber.Should().Be(originalNumber);
     }
 }

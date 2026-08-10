@@ -38,14 +38,6 @@ public class AssetAssignment
         ReturnedByUserId = returnedByUserId;
     }
 
-    public void Close(string returnedByUserId, IDateTimeProvider dateTimeProvider)
-    {
-        if (!IsActive)
-            throw new InvalidOperationException("Assignment is already closed.");
-
-        ReturnedAt = dateTimeProvider.UtcNow;
-        ReturnedByUserId = returnedByUserId;
-    }
     public static AssetAssignment Create(Guid assetId, Guid employeeId, string assignedByUserId, IDateTimeProvider dateTimeProvider)
     {
         return new AssetAssignment(

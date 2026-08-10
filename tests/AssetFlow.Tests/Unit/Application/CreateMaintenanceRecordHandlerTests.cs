@@ -65,7 +65,7 @@ public class CreateMaintenanceRecordHandlerTests
     public async Task Handle_WhenAssetAlreadyUnderMaintenance_ShouldThrowAssetNotAvailableExceptionAndNotSave()
     {
         var asset = new AssetBuilder().Build();
-        asset.SendToMaintenance(asset.Id);
+        asset.SendToMaintenance();
         await _uow.Assets.AddAsync(asset);
 
         var command = new CreateMaintenanceRecordCommand(

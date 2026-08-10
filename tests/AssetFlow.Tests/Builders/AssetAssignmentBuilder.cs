@@ -39,7 +39,7 @@ public class AssetAssignmentBuilder
     public AssetAssignment BuildClosed()
     {
         var a = Build();
-        a.Close("return-user", _clock);
+        a.Return("return-user", _clock);
         return a;
     }
 }

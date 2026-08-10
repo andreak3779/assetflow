@@ -8,14 +8,13 @@ namespace AssetFlow.Tests.Unit.Domain;
 public class AssetAssignmentTests
 {
     private readonly FakeDateTimeProvider _clock = new();
-    private static AssetAssignment CreateAssetAssignment(string assignedByUser = "user-1",  FakeDateTimeProvider? clock = null)
+    private static AssetAssignment CreateAssetAssignment(string assignedByUser = "user-1", FakeDateTimeProvider? clock = null)
     {
-       
         return new AssetAssignmentBuilder()
             .ForAsset(Guid.NewGuid())
             .ForEmployee(Guid.NewGuid())
             .ForAssignedBy(assignedByUser)
-            .WithClock(clock)
+            .WithClock(clock ?? new FakeDateTimeProvider())
             .Build();
     }
 
@@ -32,7 +31,7 @@ public class AssetAssignmentTests
     {
         var assignment = CreateAssetAssignment("user-1", _clock);
         _clock.AdvanceBy(TimeSpan.FromDays(30));
-        assignment.Close("user-2", _clock);
+        assignment.Return("user-2", _clock);
         assignment.IsActive.Should().BeFalse();
         assignment.ReturnedAt.Should().Be(_clock.UtcNow);
         assignment.ReturnedByUserId.Should().Be("user-2");
@@ -41,8 +40,8 @@ public class AssetAssignmentTests
     public void Close_WhenAlreadyClosed_ShouldThrowInvalidOperationException()
     {
         var assignment = CreateAssetAssignment("user-1", _clock);
-        assignment.Close("user-2", _clock);
-        var act = () => assignment.Close("user-3", _clock);
-        act.Should().Throw<InvalidOperationException>().WithMessage("*already closed*");
+        assignment.Return("user-2", _clock);
+        var act = () => assignment.Return("user-3", _clock);
+        act.Should().Throw<InvalidOperationException>().WithMessage("*already returned*");
     }
 }

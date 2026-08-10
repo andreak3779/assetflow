@@ -20,8 +20,11 @@ public class GetAssetsHandler : IRequestHandler<GetAssetsQuery, PagedResultDto<A
     public async Task<PagedResultDto<AssetDto>> Handle(
         GetAssetsQuery request, CancellationToken cancellationToken)
     {
-        var page = Math.Max(1, request.PageNumber);
-        var size = Math.Clamp(request.PageSize, 1, 200);
+        // Validation lives in GetAssetsQueryValidator (see Application/Validators).
+        // Pipeline behaviour runs validators before the handler — invalid input
+        // throws FluentValidation.ValidationException and never reaches us.
+        var page = request.PageNumber;
+        var size = request.PageSize;
 
         var assets = await _uow.Assets.GetFilteredPagedAsync(
             request.Status, request.CategoryId, page, size, cancellationToken);

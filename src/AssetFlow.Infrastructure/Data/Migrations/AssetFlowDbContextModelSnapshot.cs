@@ -26,9 +26,24 @@ namespace AssetFlow.Infrastructure.Data.Migrations
                     b.Property<Guid>("CategoryId")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Model")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("PurchaseDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SerialNumber")
+                        .HasMaxLength(100)
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Status")
@@ -37,6 +52,9 @@ namespace AssetFlow.Infrastructure.Data.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<Guid?>("VendorId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("WarrantyExpiresAt")
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
@@ -557,6 +575,35 @@ namespace AssetFlow.Infrastructure.Data.Migrations
                         .WithMany()
                         .HasForeignKey("AssetId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AssetFlow.Domain.Entities.Employee", b =>
+                {
+                    b.OwnsOne("AssetFlow.Domain.ValueObjects.EmployeeNumber", "EmployeeNumber", b1 =>
+                        {
+                            b1.Property<Guid>("EmployeeID")
+                                .HasColumnType("TEXT");
+
+                            b1.Property<string>("Value")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("TEXT")
+                                .HasColumnName("EmployeeNumber");
+
+                            b1.HasKey("EmployeeID");
+
+                            b1.HasIndex("Value")
+                                .IsUnique()
+                                .HasDatabaseName("IX_Employees_EmployeeNumber");
+
+                            b1.ToTable("Employees");
+
+                            b1.WithOwner()
+                                .HasForeignKey("EmployeeID");
+                        });
+
+                    b.Navigation("EmployeeNumber")
                         .IsRequired();
                 });
 

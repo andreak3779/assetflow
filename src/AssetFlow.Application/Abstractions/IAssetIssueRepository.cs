@@ -7,6 +7,10 @@ public interface IAssetIssueRepository
 {
     Task<AssetIssue?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<AssetIssue>> GetByAssetIdAsync(Guid assetId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<AssetIssue>> GetByAssetIdAndStatusAsync(
+        Guid assetId,
+        AssetIssueStatus status,
+        CancellationToken cancellationToken = default);
     Task<IReadOnlyList<AssetIssue>> GetAllAsync(
         AssetIssueStatus? status = null,
         CancellationToken cancellationToken = default);

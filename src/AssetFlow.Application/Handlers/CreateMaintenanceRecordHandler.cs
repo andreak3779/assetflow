@@ -30,7 +30,7 @@ public class CreateMaintenanceRecordHandler : IRequestHandler<CreateMaintenanceR
         // Domain transition — throws AssetNotAvailableException if already
         // UnderMaintenance, InvalidStatusTransitionException for terminal
         // states (Retired/Disposed).
-        asset.SendToMaintenance(asset.Id);
+        asset.SendToMaintenance();
 
         var record = MaintenanceRecord.Create(
             asset.Id,

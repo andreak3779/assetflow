@@ -29,7 +29,7 @@ public class ReturnAssetHandler : IRequestHandler<ReturnAssetCommand, Guid>
 
         var activeAssignment = await _uow.AssetAssignments
             .GetActiveByAssetIdAsync(request.AssetId, cancellationToken)
-            ?? throw new KeyNotFoundException(
+            ?? throw new AssetNotAvailableException(
                 $"No active assignment found for asset {request.AssetId}.");
 
         // Domain transitions — throws if invalid (e.g. asset not Assigned).
