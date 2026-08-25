@@ -1,0 +1,52 @@
+# Cosmos DB Emulator — local runtime for AssetFlow.
+# Reference: https://learn.microsoft.com/en-us/azure/cosmos-db/emulator-linux
+#
+# - Image: mcr.microsoft.com/cosmosdb/linux/azure-cosmos-emulator:vnext-latest (Linux-based, not the legacy Windows image).
+# - Ports:
+#     8081  Cosmos DB gateway endpoint (SQL API)
+#     8080  Health probe (liveness/readiness/status)
+#     1234  Data Explorer (web UI: http://localhost:1234)
+# - HTTPS is REQUIRED by the .NET SDK against the emulator — we set PROTOCOL=https.
+#   Two ways for the .NET client to trust the self-signed cert:
+#     1. App-side: append ;DisableServerCertificateValidation=true to the connection string (DEV ONLY).
+#     2. Host-side: trust the cert in the OS / dotnet trust store (see scripts/cosmos-up.* export-cert step).
+#   AssetFlow's committed appsettings.json uses option (1) for simplicity.
+#
+# Data persists under the named volume `cosmos-data` so restarts keep state.
+# To start clean: `docker compose down -v`.
+
+services:
+  cosmos:
+    image: mcr.microsoft.com/cosmosdb/linux/azure-cosmos-emulator:vnext-latest
+    container_name: assetflow-cosmos
+    restart: unless-stopped
+    # The emulator prints a self-signed cert warning on first boot in HTTPS mode.
+    # It regenerates the cert on every start unless one is bind-mounted (see --cert-path docs).
+    # For local dev we accept the per-run cert and rely on DisableServerCertificateValidation in the .NET connection string.
+    environment:
+      PROTOCOL: https
+      # Disable Microsoft's usage telemetry — it's a local dev tool.
+      ENABLE_TELEMETRY: "false"
+      # Keep logs quiet unless you're debugging.
+      LOG_LEVEL: info
+      # Expose the gateway on 8081, the health probe on 8080, the Data Explorer on 1234.
+      PORT: "8081"
+      EXPLORER_PORT: "1234"
+    ports:
+      - "8081:8081"  # SQL API gateway
+      - "8080:8080"  # health probe (liveness/readiness)
+      - "1234:1234"  # Data Explorer (http://localhost:1234)
+    volumes:
+      - cosmos-data:/data
+    healthcheck:
+      # Microsoft documents the readiness probe at http://localhost:8080/ready.
+      # Returns 200 only after the gateway is fully initialized.
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/ready || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 60       # ~5 minutes total before declaring unhealthy
+      start_period: 30s # first-boot cert generation can take a moment
+
+volumes:
+  cosmos-data:
+    name: assetflow-cosmos-data

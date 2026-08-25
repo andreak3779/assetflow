@@ -1,11 +1,20 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<?xml version="1.0" encoding="utf-8"?>
+<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
     <ProjectReference Include="..\AssetFlow.Application\AssetFlow.Application.csproj" />
   </ItemGroup>
 
   <ItemGroup>
+    <!--
+      Persistence pivot (P0.0.2): the domain DbContext now runs against
+      Azure Cosmos DB (locally: the emulator in Docker). SQLite is still
+      referenced transitively by the API project for the Identity DbContext
+      (option B from the status doc — a custom IUserStore against Cosmos
+      is tracked as a follow-up in P1.x).
+    -->
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.10" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Cosmos" Version="10.0.10" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.10">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>

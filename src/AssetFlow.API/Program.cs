@@ -1,6 +1,6 @@
 using AssetFlow.Application;
 using AssetFlow.Infrastructure;
-using Microsoft.EntityFrameworkCore;
+using AssetFlow.Infrastructure.Data;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -11,14 +11,12 @@ builder.Services.AddInfrastructureServices(
     ?? throw new InvalidOperationException("ConnectionStrings:AssetFlowDb is not configured."));
 builder.Services.AddApplicationServices();
 
-var app = builder.Build();
+// Cosmos has no relational migrations. The bootstrapper is the equivalent of
+// `db.Database.Migrate()` — it EnsureCreatedAsync()s the database on startup
+// and is a no-op on subsequent boots.
+builder.Services.AddHostedService<CosmosBootstrapper>();
 
-// Ensure the schema exists on first run (idempotent).
-using (var scope = app.Services.CreateScope())
-{
-    var db = scope.ServiceProvider.GetRequiredService<AssetFlow.Infrastructure.Data.AssetFlowDbContext>();
-    db.Database.Migrate();
-}
+var app = builder.Build();
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())

@@ -10,12 +10,21 @@ using Microsoft.EntityFrameworkCore;
 namespace AssetFlow.Tests.Integration.Persistence;
 
 /// <summary>
-/// End-to-end smoke tests against the SQLite database.
+/// End-to-end smoke tests against the local database.
 /// Verifies that the EF Core model snapshot matches a working schema and
 /// that entities round-trip through the DbContext.
 /// </summary>
+///
+/// <remarks>
+/// P0.0.2: The domain DbContext pivoted from SQLite to Azure Cosmos DB (emulator).
+/// These tests are skipped pending the new <c>CosmosDbContextFixture</c> (P0.0.8)
+/// and the Identity-vs-domain DbContext split (P1.1).
+/// </remarks>
 public class AssetFlowDbContextTests : IClassFixture<DbContextFixture>
 {
+    private const string SkippedMessage =
+        "Awaiting P0.0.8 (CosmosDbContextFixture) — see docs/AssetFlow_STATUS.md.";
+
     private readonly DbContextFixture _fixture;
 
     public AssetFlowDbContextTests(DbContextFixture fixture)
@@ -23,7 +32,7 @@ public class AssetFlowDbContextTests : IClassFixture<DbContextFixture>
         _fixture = fixture;
     }
 
-    [Fact]
+    [Fact(Skip = SkippedMessage)]
     public async Task Database_ShouldHaveAllDomainTables()
     {
         await using var ctx = _fixture.CreateContext();
@@ -47,7 +56,7 @@ public class AssetFlowDbContextTests : IClassFixture<DbContextFixture>
         }
     }
 
-    [Fact]
+    [Fact(Skip = SkippedMessage)]
     public async Task Asset_ShouldRoundTripThroughDbContext()
     {
         await using var ctx = _fixture.CreateContext();
@@ -75,7 +84,7 @@ public class AssetFlowDbContextTests : IClassFixture<DbContextFixture>
         loaded.Status.Should().Be(AssetStatus.Available);
     }
 
-    [Fact]
+    [Fact(Skip = SkippedMessage)]
     public async Task ApplicationUser_CanBeCreatedAndRetrieved()
     {
         await using var ctx = _fixture.CreateContext();

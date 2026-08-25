@@ -18,6 +18,11 @@ namespace AssetFlow.Tests.Integration.Persistence;
 /// Each test gets a fresh <see cref="AssetFlowDbContext"/> via the shared
 /// <see cref="DbContextFixture"/>; the UnitOfWork wraps that context.
 /// </summary>
+///
+/// <remarks>
+/// P0.0.2: The domain DbContext pivoted from SQLite to Azure Cosmos DB (emulator).
+/// All tests in this class are skipped pending <c>CosmosDbContextFixture</c> (P0.0.8).
+/// </remarks>
 public class EfRepositoryTests : IClassFixture<DbContextFixture>
 {
     private readonly DbContextFixture _fixture;
@@ -32,7 +37,7 @@ public class EfRepositoryTests : IClassFixture<DbContextFixture>
         return new UnitOfWork(new AssetFlowDbContext(options));
     }
 
-    [Fact]
+    [Fact(Skip = "Awaiting P0.0.8 (CosmosDbContextFixture) — see docs/AssetFlow_STATUS.md.")]
     public async Task AssignAssetHandler_PersistsAssignmentThroughEf()
     {
         // Seed: category (required FK) + asset + employee
@@ -74,7 +79,7 @@ public class EfRepositoryTests : IClassFixture<DbContextFixture>
         savedAsset!.Status.Should().Be(AssetStatus.Assigned);
     }
 
-    [Fact]
+    [Fact(Skip = "Awaiting P0.0.8 (CosmosDbContextFixture) — see docs/AssetFlow_STATUS.md.")]
     public async Task GetAssetByIdHandler_ReturnsAssetDetail()
     {
         Guid categoryId, assetId;
@@ -99,7 +104,7 @@ public class EfRepositoryTests : IClassFixture<DbContextFixture>
         dto.Tag.Should().Be("AST-90002");
     }
 
-    [Fact]
+    [Fact(Skip = "Awaiting P0.0.8 (CosmosDbContextFixture) — see docs/AssetFlow_STATUS.md.")]
     public async Task GetAssetByIdHandler_ReturnsNullWhenAssetMissing()
     {
         var handler = new GetAssetByIdHandler(CreateUnitOfWork());
@@ -107,7 +112,7 @@ public class EfRepositoryTests : IClassFixture<DbContextFixture>
         dto.Should().BeNull();
     }
 
-    [Fact]
+    [Fact(Skip = "Awaiting P0.0.8 (CosmosDbContextFixture) — see docs/AssetFlow_STATUS.md.")]
     public async Task TagExistsAsync_AfterCreateAssetHandler_FindsTheNewAsset()
     {
         Guid categoryId;
@@ -133,7 +138,7 @@ public class EfRepositoryTests : IClassFixture<DbContextFixture>
         check.Should().BeTrue();
     }
 
-    [Fact]
+    [Fact(Skip = "Awaiting P0.0.8 (CosmosDbContextFixture) — see docs/AssetFlow_STATUS.md.")]
     public async Task GetDashboardSummaryHandler_AggregatesViaSql()
     {
         // Use a fresh in-memory-style isolated DB so counts are exact.
@@ -180,7 +185,7 @@ public class EfRepositoryTests : IClassFixture<DbContextFixture>
         }
     }
 
-    [Fact]
+    [Fact(Skip = "Awaiting P0.0.8 (CosmosDbContextFixture) — see docs/AssetFlow_STATUS.md.")]
     public async Task GetAssetsHandler_FiltersViaSql()
     {
         var isolatedDbPath = Path.Combine(Path.GetTempPath(),

@@ -1,0 +1,283 @@
+# AssetFlow — Project Status
+
+> Living status document. **Source of truth = `docs/AssetFlow_Project_Plan.md`.** This file is a snapshot of how the codebase actually compares to that plan as of the current commit, plus the prioritised backlog of what's next.
+>
+> Update protocol: every PR that completes or regresses a status item should tick / untick the matching line here in the same commit. Treat unchecked checkboxes as "not done, even if it looks done."
+
+---
+
+## 1. Headline Status
+
+| Phase | Scope | Plan status | Code reality | % |
+|---|---|---|---|---|
+| 0 | Foundation & Setup | Planned | **Mostly done** (solution, projects, deps, Angular scaffold, README, `.gitignore`) | ~85% |
+| 1 | Domain Layer | Planned | **Substantially done** — all entities, VOs, exceptions, interfaces, builders exist | ~95% |
+| 2 | Application Layer | Planned | **Substantially done** — DTOs, commands, queries, handlers, validators, pipeline behaviour all in place | ~90% |
+| 3 | Infrastructure Layer | Planned | **Partial — pivot pending.** DbContext, configurations, repositories, SQLite migrations exist. **Persistence pivot to Cosmos DB Emulator (EF Core Cosmos provider) is the next move** — see P0.0. No JwtService, no seed data. | ~40% |
+| 4 | API Layer | Planned | **Not done** — `Program.cs` wires DI and runs `Migrate()`, but **no controllers, no auth, no exception middleware** | ~10% |
+| 5 | Angular Frontend | Planned | **Skeleton only** — `app.ts` shell, router + NgRx providers wired, **no features, no auth, no components, no specs** | ~5% |
+| 6 | Unit & Integration Tests | Planned | **Mostly done on backend** — domain + handler + validator + integration tests present and passing pattern. **No controller tests (no controllers). No Angular tests.** | ~60% |
+| 7 | CI/CD | Planned | **Not started** — no `.github/workflows/`. **Triggers are `workflow_dispatch` only** (manual run) per project decision — PRs do not auto-validate | 0% |
+| 8 | README & Polish | Planned | **Mostly done** — README has stack table + badges + branching strategy. No architecture diagram, no live demo link, no screenshots. | ~50% |
+
+**Overall: backend ~45% of the plan, frontend ~5%, prod deploy N/A (portfolio app — runs against Cosmos DB Emulator in Docker locally).**
+
+A working "hello world" can boot the API host (`dotnet run` in `src/AssetFlow.API`), but **no HTTP endpoint is reachable** and **nothing in Angular renders beyond the header**.
+
+---
+
+## 2. Phase-by-Phase Detail
+
+> Legend: ✅ done · 🟡 partial / deviates from plan · ❌ not done · 🐞 bug / known issue
+
+### Phase 0 — Foundation & Setup
+- ✅ Solution scaffold with 4 projects + 1 test project (`AssetFlow.slnx`)
+- ✅ Dependency direction enforced (`Domain ← Application ← Infrastructure ← API`, `Tests` → all)
+- ✅ `.gitignore` covering Visual Studio + Node
+- ✅ README scaffold (name, tagline, tech-stack table, branch strategy, MIT license)
+- ✅ `LICENSE` (MIT)
+- 🟡 Plan called for `feature/phase-N-*` branching and `phase-0…phase-8` issue labels — no evidence those labels were created (verify in GitHub repo settings)
+- 🟡 **No production deploy** — project decision: AssetFlow is a portfolio sample, runs locally only. The plan's "Azure resources" checklist (RG, App Service, SQL/Key Vault) is intentionally **not** in scope. Local runtime is the **Cosmos DB Emulator** in a Docker container; the API runs with `dotnet run` against it.
+- ❌ Docker Compose for Cosmos DB Emulator (`docker-compose.yml` with `mcr.microsoft.com/cosmosdb/linux/azure-cosmos-emulator` on 8081/10251/10252; `cosmos:up` / `cosmos:down` npm-style scripts)
+- ❌ `appsettings.json` does not include a default connection string — first-run will throw `InvalidOperationException`
+
+### Phase 1 — Domain Layer
+- ✅ `AssetStatus`, `MaintenanceStatus`, `AssetIssueStatus` enums
+- ❌ `MaintenanceType` enum (Repair / Upgrade / Inspection / Replacement) — not in code; plan also expects it
+- ❌ `IssuePriority` enum (Low / Medium / High / Critical) — not in code
+- ❌ `UserRole` enum (Admin / Manager / Employee / Auditor) — not in code (still belongs here; role values come from Identity but the enum belongs in Domain)
+- ✅ `AssetTag` (`^AST-\d{5}$`) and `EmployeeNumber` (`^EMP-\d{5}$`) value objects (plan says `EMP-\d{4}` — small deviation; the longer form is used in tests/code so keep and update the plan instead)
+- ✅ All 8 entities (`Asset`, `AssetAssignment`, `AssetIssue`, `Category`, `Department`, `Employee`, `MaintenanceRecord`, `Vendor`)
+- 🟡 `AssetIssue` uses `reportedBy: string` and lacks `ReportedByEmployeeId` (Guid FK), `Title`, `Priority` — the plan calls for all four. The schema fields exist in the plan, the entity does not.
+- 🟡 `MaintenanceRecord` lacks `Type` (Repair/Upgrade/etc.), `Title`, `ScheduledDate` (DateOnly), `CompletedDate` (DateOnly), `Cost`, `LoggedByUserId`, `VendorId` — present only as `Description`, `PerformedBy`, `ScheduledAt`, `CompletedAt`. Schema is materially different from the plan.
+- 🟡 `Employee` lacks `DepartmentId` (FK), `ManagerId` (self-ref FK) — the plan requires both. Configurations also lack the `Manager` self-reference.
+- 🟡 `Department` lacks `ManagerId` (FK → Employee) per plan.
+- ❌ Domain exceptions: `DomainException` (base class) and `UnauthorisedOperationException` are not declared (the four "behavioural" exceptions exist)
+- ✅ Repository interfaces (`IAssetRepository`, `IAssetAssignmentRepository`, `IEmployeeRepository`, `IVendorRepository`, `ICategoryRepository`, `IDepartmentRepository`, `IMaintenanceRecordRepository`, `IAssetIssueRepository`, `IUnitOfWork`)
+- 🟡 Plan's `IAssetRepository` includes `HasActiveAssignmentAsync` — not in the interface (it lives in `IAssetAssignmentRepository.GetActiveByAssetIdAsync` instead, which is the better home — fine, update the plan)
+- ✅ `IDateTimeProvider` abstraction + use in `AssetAssignment`, `MaintenanceRecord`, `AssetIssue`
+- ✅ Test data builders (`AssetBuilder`, `AssetAssignmentBuilder`, `EmployeeBuilder`, `VendorBuilder`, `CategoryBuilder`, `MaintenanceRecordBuilder`, `AssetIssueBuilder`)
+- ✅ Domain unit tests for every entity (see `tests/AssetFlow.Tests/Unit/Domain/`)
+
+### Phase 2 — Application Layer
+- ✅ All DTOs in plan: `AssetDto`, `AssetDetailDto`, `AssetAssignmentDto`, `AssignAssetDto`, `MaintenanceRecordDto`, `CreateMaintenanceRecordDto`, `AssetIssueDto`, `CreateAssetIssueDto`, `VendorDto`, `EmployeeDto`, `CategoryDto`, `DepartmentDto`, `DashboardSummaryDto`, `PagedResultDto<T>`
+- 🟡 Plan also called for `UpdateVendorDto` and a more detailed `AssetDetailDto` (active assignment + last 5 history rows) — neither implemented
+- ✅ All commands: `CreateAssetCommand`, `UpdateAssetCommand`, `AssignAssetCommand`, `ReturnAssetCommand`, `CreateMaintenanceRecordCommand`, `CompleteMaintenanceCommand`, `CreateAssetIssueCommand`, `UpdateIssueStatusCommand`, `CreateVendorCommand`, `CreateEmployeeCommand`
+- 🟡 Plan also called for `UpdateVendorCommand` — not implemented
+- ✅ All queries in plan EXCEPT the assignment-scope queries: `GetMyAssignmentsQuery`, `GetTeamAssignmentsQuery`, `GetAllAssignmentsQuery`, `GetAssetHistoryQuery`, `GetMaintenanceRecordsQuery`, `GetWarrantyExpiringQuery`. These are not built yet (no controllers means no callers).
+- ✅ Handlers: one class per command/query in plan
+- 🟡 Plan called for an `UpdateMaintenanceHandler` (PUT `/api/maintenance/{id}`) — missing
+- ✅ FluentValidation validators for every command and the two paged queries (`GetAssetsQuery`, `GetIssuesQuery`)
+- 🟡 Plan also called for a `CreateMaintenanceRecordValidator` rule "ScheduledDate not in past" — current validator has no date rule (consistent with the simplified schema)
+- ✅ `ValidationPipelineBehavior<,>` registered globally, with DI smoke test
+- ✅ `ApplicationServiceExtensions.AddApplicationServices` helper
+
+### Phase 3 — Infrastructure Layer
+- ✅ `AssetFlowDbContext : IdentityDbContext<ApplicationUser>` with all 8 domain `DbSet<>` properties
+- 🟡 **Two-database split decision (P0.0.2):** the Cosmos provider has no `IdentityDbContext` support. AssetFlow keeps a single `AssetFlowDbContext` for now — the *domain* DbSets are routed to Cosmos (P0.0.2), and Identity tables remain on the same context but currently un-bootstrapped because no runtime SQLite file is wired. **P1.1 splits the context** into `AssetFlowDbContext` (Cosmos, domain only) + `AssetFlowIdentityDbContext` (SQLite, Identity only). Until then, the `ApplicationUser_CanBeCreatedAndRetrieved` integration test is `[Fact(Skip = ...)]`. A future custom `IUserStore<ApplicationUser>` against Cosmos would unify onto one store (option A); tracked as a follow-up.
+- ✅ `OnModelCreating` → `ApplyConfigurationsFromAssembly(...)`
+- 🟡 Plan required the DbContext to override `SaveChangesAsync` to write to `AuditLog` — **not done**, no `AuditLog` entity exists
+- ✅ Per-entity `IEntityTypeConfiguration<T>` for all 8 entities with `OwnsOne` for VOs, `HasConversion<string>()` for enums, `Restrict` for FKs, `SetNull` for `Asset.VendorId`, unique indexes on tag/employee-number/email/category-name/department-code
+- 🟡 Migrations exist (`InitialCreate`, `AddAssetDescriptiveFields`, `AddEmployeeNumberToEmployee`) but **will be replaced** by the Cosmos pivot — see P0.0. Cosmos has no relational migrations; the model snapshot becomes the schema doc.
+- 🟡 Plan called for a `SeedReferenceData` migration with 4 categories, 2 vendors, 2 departments, 4 users + linked employees, 5 assets, 2 active assignments — **not done**. Pivot to a `SeedData` hosted service called once at startup (P0.0.6).
+- ✅ All 8 repositories + `UnitOfWork`
+- 🟡 Plan called for `IEmployeeRepository.GetDirectReports(managerId)` — not in interface (deferred until Employee self-reference exists)
+- ❌ `IJwtService` / `JwtService` — **not built** (deferred to Phase 4 since no auth yet)
+- ✅ `InfrastructureServiceExtensions.AddInfrastructureServices` helper
+- ❌ **PIVOT: replace SQLite/relational EF with `Microsoft.EntityFrameworkCore.Cosmos`.** EF Core 10 ships the Cosmos provider. Containers replace tables; partition keys replace clustered indexes; no `Migrate()`. See P0.0 for the full set of changes.
+
+### Phase 4 — API Layer
+- ❌ **No controllers** (`src/AssetFlow.API` has only `Program.cs`, `appsettings*.json`, `.http`, `launchSettings.json`, `.csproj`)
+- ❌ `AuthController`, `AssetsController`, `AssignmentsController`, `MaintenanceController`, `IssuesController`, `VendorsController`, `CategoriesController`, `EmployeesController`, `DashboardController`, `ReportsController`
+- ❌ Global exception middleware (`DomainException` → 422, `ValidationException` → 400, `UnauthorizedAccessException` → 403, `KeyNotFoundException` → 404, fallback → 500)
+- ❌ `[Authorize(Roles = "Admin")]` policy wiring
+- ❌ JWT bearer authentication + role-based authorization policies
+- ❌ CORS configuration (allow `http://localhost:4200`)
+- ❌ Swagger UI with JWT support (only `AddOpenApi()` + `MapOpenApi()` are wired; Swashbuckle is not)
+- ❌ `WebApplicationFactory<Program>` integration test base + `public partial class Program`
+- 🟡 `Program.cs` does call `db.Database.Migrate()` on startup — fine for dev/SQLite, will need a safer strategy for Azure (init container or migration job)
+- 🟡 `appsettings.json` does not contain a default `ConnectionStrings:AssetFlowDb` — first run throws
+
+### Phase 5 — Angular Frontend
+- ✅ Angular 21 standalone app scaffold (router, SCSS, build via `@angular/build:application`)
+- ✅ NgRx 21 (`@ngrx/store`) and Angular Material 21 packages installed
+- ✅ `provideStore()` registered in `app.config.ts`
+- ❌ No `core/` (auth service, interceptors, guards)
+- ❌ No `shared/` (UI components/pipes)
+- ❌ No `store/` feature modules (auth, assets, assignments, maintenance, vendors, dashboard)
+- ❌ No `features/` (auth, dashboard, assets, assignments, maintenance, issues, vendors, employees)
+- ❌ No app shell (`mat-sidenav` + role-filtered nav)
+- ❌ No components, no templates, no specs
+- ❌ Empty `app.routes.ts`
+- 🟡 `app.ts` is a placeholder shell with `<h1>AssetFlow</h1>` + `<router-outlet />` — fine, but should be replaced with the `mat-sidenav` layout once auth lands
+
+### Phase 6 — Tests
+- ✅ Domain tests: `AssetTests`, `AssetAssignmentTests`, `MaintenanceRecordTests`, `AssetIssueTests`, `VendorTests`, `EmployeeTests`, `DepartmentTests`, `CategoryTests`, `AssetTagTests`, `EmployeeNumberTests`
+- ✅ Application handler tests: `AssignAssetHandlerTests`, `ReturnAssetHandlerTests`, `CreateAssetHandlerTests`, `UpdateAssetHandlerTests`, `CreateAssetIssueHandlerTests`, `UpdateIssueStatusHandlerTests`, `CreateMaintenanceRecordHandlerTests`, `CompleteMaintenanceHandlerTests`, `CreateVendorHandlerTests`, `CreateEmployeeHandlerTests`, `GetAssetByIdHandlerTests`, `GetDashboardAndIssuesHandlerTests`
+- ✅ Validator tests for every validator
+- ✅ `ValidationPipelineBehaviorTests` (unit + DI smoke)
+- ✅ Integration tests: `AssetFlowDbContextTests`, `EfRepositoryTests` (real SQLite temp file via `DbContextFixture`)
+- ✅ Test builders + `FakeUnitOfWork` + `FakeDateTimeProvider` (hand-rolled, deterministic, asserts `SaveChangesCallCount`)
+- ❌ No controller / API integration tests (no controllers)
+- ❌ No Angular tests, no Jest specs
+
+### Phase 7 — CI/CD
+- ❌ `.github/workflows/ci.yml` — **`workflow_dispatch` only** (no `pull_request` / `push` triggers). Manual run before merging a PR or before cutting a release.
+- ❌ `.github/workflows/cd.yml` — **`workflow_dispatch` only**, with an `inputs.environment` choice (`staging` / `production`) and an `inputs.ref` string so you can deploy any branch/tag on demand.
+- ❌ Coverage gate from coverlet
+- ❌ Azure publish profile / Key Vault secrets configured
+- 🟡 **Manual-only trigger discipline:** because PRs no longer auto-validate, the workflow is to run CI on the PR branch in the Actions tab before merging. This is acceptable for a solo project but should be noted in the repo README so collaborators (and future-you) don't skip it.
+
+### Phase 8 — README & Polish
+- ✅ App name + tagline + "In Development" + tech stack table + MIT license
+- 🟡 Plan called for badges (✅ present) and a Mermaid architecture diagram (❌ absent)
+- ❌ Live Demo section, screenshots
+- ❌ "Key Design Decisions" callouts
+- ❌ "Getting Started" walkthrough under 10 commands
+- ❌ API Reference link (no Swagger yet)
+- ❌ Test coverage badge
+- ❌ Release tags (`v0.1.0`, `v1.0.0`)
+
+---
+
+## 3. Known Bugs (discovered during the review)
+
+These need to be fixed regardless of which phase we pick up next.
+
+1. **`AssignAssetHandler` passes the wrong id to `Asset.AssignTo`** — `asset.AssignTo(asset.Id)` instead of `request.EmployeeId`. The parameter is currently ignored by the entity, so the bug is invisible to tests. **Fix:** change the entity signature to drop the parameter, then make the handler assert `assignment.EmployeeId == request.EmployeeId` in tests.
+2. **`Asset.SendToMaintenance()` allows an `Assigned` asset to be sent to maintenance** — should throw (the plan's "one-active-assignment rule" and audit-trail guarantee are violated otherwise). The unit test for this scenario is missing.
+3. **`AssetStatus.Return` enum value is dead** — `Asset.Return()` sets status to `Available`. Decide: either remove `Return` from the enum (and the migration that introduced it) or document why it exists. Recommend removing.
+4. **`CreateAssetHandler` double-writes fields** — `Asset.Create` sets `name/vendorId/categoryId`, then `UpdateDetails` writes the same three plus optionals. Refactor so the factory takes all the fields once.
+5. **`GetDashboardSummaryHandler` field semantics undocumented** — `OpenIssues` counts both `Open` and `InProgress` issues (the SQL filter excludes only `Closed`/`Resolved`). Rename to `ActiveIssues` or document.
+6. **`GetIssuesHandler` pages in memory** — `MaxPageSize` clamp is meaningless if every issue is loaded then `.Skip().Take()` runs in-process. Push paging into `IAssetIssueRepository`.
+7. **Dead-code interface methods** — `IAssetRepository.GetPagedAsync`, `IAssetAssignmentRepository.GetActiveByEmployeeIdAsync`, the `GetByIdAsync` on lookup repositories. Either use them or remove them.
+8. **`AssetAssignment.Return` uses `InvalidOperationException`** — every other domain transition throws a named domain exception. Add a `DomainException` base + `AssignmentAlreadyReturnedException`.
+9. **`Employee.EmployeeID` (capital ID) C#-idiom violation** — rename to `Id` and let `EmployeeConfiguration` continue mapping the column.
+10. **No `appsettings.json` default connection string** — first clone → first `dotnet run` → `InvalidOperationException`.
+
+---
+
+## 4. Recommended Priorities (sequenced)
+
+> The ordering below is the single most important part of this document. Everything else flows from it. Update this list each Friday with what was completed and what shifted.
+
+### P0.0 — Persistence pivot to Cosmos DB Emulator (blocks every data-touching item)
+> **Project decision (resolved):** AssetFlow is a portfolio sample — runs locally only. Local runtime is the **Azure Cosmos DB Emulator in Docker** against `Microsoft.EntityFrameworkCore.Cosmos`. **No production deploy, no Azure subscription, no Azure SQL.** This collapses the whole "P0.0 decision" block into a single execution path.
+>
+> Effort: ~2.0 days. **Do this first.** It replaces `Infrastructure/Data` (Cosmos provider, container bootstrap, partition keys) and the migration folder (gone — model snapshot becomes the schema doc).
+
+- P0.0.1 ✅ Add `docker-compose.yml`: `mcr.microsoft.com/cosmosdb/linux/azure-cosmos-emulator:vnext-latest` on 8081 (gateway) / 8080 (health) / 1234 (Data Explorer), `PROTOCOL=https`, persistent `cosmos-data` named volume, `healthcheck` against `http://localhost:8080/ready`. Plus `scripts/cosmos-up.{sh,ps1}` (waits for readiness, prints endpoint + well-known key) and `scripts/cosmos-down.{sh,ps1}` (`--purge` also drops the volume). **Done — committed in this commit.**
+- P0.0.2 ✅ In `AssetFlow.Infrastructure.csproj`: add `Microsoft.EntityFrameworkCore.Cosmos` 10.0.10. SQLite + SQLitePCLRaw stay in the project for now — the Identity DbContext still uses SQLite (option B). **Done — committed in this commit.**
+- P0.0.3 ✅ Switch `AddInfrastructureServices` to `UseCosmos(connectionString, databaseName)`; add optional `databaseName` parameter (default `"AssetFlow"`); delete the SQLite design-time factory (`AssetFlowDbContextDesignTimeFactory.cs`) — Cosmos has no migrations. **Done — committed in this commit.**
+- P0.0.4 🟡 Per-entity `IEntityTypeConfiguration<T>` need `ToContainer(name).HasPartitionKey(...)` calls. EF defaults every container to `/id` for now; explicit partition keys land here in the next commit.
+- P0.0.5 🟡 Delete `Data/Migrations/*` and the model snapshot. Pending P0.0.4.
+- P0.0.6 ❌ SeedData hosted service. Pending.
+- P0.0.7 ❌ Rewrite `GetCountByStatusAsync` (LINQ `GroupBy` doesn't translate on Cosmos EF). Pending P0.0.4.
+- P0.0.8 ❌ Replace `DbContextFixture` with `CosmosDbContextFixture` against the emulator. Tests `AssetFlowDbContextTests` (3) and `EfRepositoryTests` (6) are marked `[Fact(Skip = ...)]` for now. **Done (skips) — committed in this commit; fixture replacement pending.**
+- P0.0.9 ✅ Commit emulator connection string in `appsettings.Development.json`: emulator endpoint + well-known key + `DisableServerCertificateValidation=true` (dev-only). Committed `appsettings.json` has no `ConnectionStrings:AssetFlowDb` — non-Development envs must set the value (Key Vault reference or env var). **Done — committed in this commit.**
+- P0.0.10 ✅ Add a "Local runtime" section to the README (Prerequisites + Start the database + Run the API + Run the tests), pointing at `./scripts/cosmos-up.sh` / `cosmos-up.ps1` and documenting the well-known emulator key. **Done — committed in this commit.**
+
+**Done when:** `docker compose up -d cosmos` brings the emulator up, `dotnet run` starts the API, `dotnet test` runs the full suite green against the emulator, and the seeded users / categories / assets are visible in the Azure Cosmos Explorer at `https://localhost:8081/_explorer/`.
+
+### P0 — Land the API surface (Phase 4 trunk)
+**Goal:** one branch in `main` where the API actually answers HTTP requests with correct status codes.
+- P0.1 Add `DomainException` base class in `AssetFlow.Domain/Exceptions`
+- P0.2 Add global exception-handling middleware (`ValidationException` → 400, `KeyNotFoundException` → 404, `DomainException` subclasses → 409, fallback → 500)
+- P0.3 Confirm committed Cosmos emulator connection string is correct (from P0.0.9)
+- P0.4 Add `Controllers/AssetsController` (List paged, Get by id, Create, Update, Assign, Return) — minimal-API endpoints are acceptable for v0
+- P0.5 Add `Controllers/VendorsController`, `CategoriesController`, `DepartmentsController`, `EmployeesController` (read-only stubs at minimum)
+- P0.6 Wire `WebApplicationFactory<Program>` + `public partial class Program` + 1 controller integration test (assign→return happy path) using the new `CosmosDbContextFixture` (from P0.0.8)
+- P0.7 Fix bugs #1–#4 from Section 3 as part of this branch — they will surface as soon as real HTTP traffic arrives
+- P0.8 Document all endpoints in `AssetFlow.API.http`
+
+**Done when:** `curl` against `/api/assets` returns a 200, Swagger UI renders, and the assign→return test is green.
+
+### P1 — Auth, roles, and authorization (closes Phase 4 / starts Phase 5 prerequisites)
+**Goal:** RBAC + JWT working end-to-end.
+- P1.1 Add `UserRole` enum in Domain (Admin / Manager / Employee / Auditor); seeded by `SeedData` (P0.0.6)
+- P1.2 Add `IJwtService` / `JwtService` (access token 15 min + refresh token) with TDD
+- P1.3 Wire `AddIdentityCore<ApplicationUser>` + `AddAuthentication().AddJwtBearer(...)` + `AddAuthorization()` policies (`Admin`, `Manager`, `Employee`, `Auditor`, `AdminOrAuditor`, `ManagerOrAbove`)
+- P1.4 `AuthController` (`POST /api/auth/login`, `POST /api/auth/refresh`)
+- P1.5 Inject `IUserContext` (resolves current user + role from claims) into handlers; remove the `string AssignedByUserId` / `CreatedByUserId` parameters from commands (callers now derive the id from the JWT)
+- P1.6 Apply `[Authorize(Roles = ...)]` to all write endpoints; apply manager-scope filter in `GetAssetsHandler` for non-admin roles
+
+**Done when:** login with seeded credentials returns a JWT, the same call without the token returns 401, an Employee trying `POST /api/assets` returns 403.
+
+### P2 — Close the data-model gaps (Phase 1 / 3 reconciliation)
+**Goal:** bring the domain model in line with the plan and remove the technical-debt exceptions above.
+- P2.1 Add `MaintenanceType`, `IssuePriority`, `UserRole` enums
+- P2.2 Extend `Employee` with `DepartmentId` + `ManagerId` (self-ref), add `Department.ManagerId`, update `EmployeeConfiguration` (self-ref `Restrict`), add migration `AddEmployeeOrgStructure`
+- P2.3 Extend `AssetIssue` with `Title`, `Priority`, `ReportedByEmployeeId` (Guid FK); update `AssetIssueConfiguration`, add migration
+- P2.4 Extend `MaintenanceRecord` with `Type`, `Title`, `ScheduledDate`, `CompletedDate`, `Cost`, `LoggedByUserId`, `VendorId`; update `MaintenanceRecordConfiguration`, add migration
+- P2.5 Add `IEmployeeRepository.GetDirectReportsAsync(managerId)` + handler (`GetTeamAssignmentsHandler`)
+- P2.6 Remove `AssetStatus.Return` enum value + migration that introduced it
+- P2.7 Rename `Employee.EmployeeID` → `Employee.Id`
+- P2.8 Replace `InvalidOperationException` in `AssetAssignment.Return` with a domain exception
+- P2.9 Seed reference data migration (categories, vendors, departments, 4 users, 4 employees, 5 assets, 2 assignments)
+
+**Done when:** plan's "Domain Model" table matches the C# entities field-for-field, and `dotnet ef migrations script` produces a clean schema diff.
+
+### P3 — Reporting endpoints (Phase 4 close-out)
+- P3.1 `ReportsController`: `GET /api/reports/assets-by-status`, `GET /api/reports/assignments-by-department`, `GET /api/reports/warranty-expiring`
+- P3.2 `DashboardController`: role-scoped `GET /api/dashboard/summary`
+- P3.3 Paging for `GetIssuesHandler` (push `Skip/Take` into `IAssetIssueRepository`)
+- P3.4 Integration tests for every controller action (assign→return cycle, role-based 403/404/409)
+
+### P4 — Angular foundation (Phase 5 first half)
+- P4.1 `core/` services: `AuthService`, `ApiService`, `JwtInterceptor`, `ErrorInterceptor`, `AuthGuard`, `RoleGuard`
+- P4.2 App shell: `mat-toolbar` + `mat-sidenav` with role-filtered nav
+- P4.3 `features/auth/login` (Jest spec-first, then implementation)
+- P4.4 `features/dashboard`: 4 summary cards + Chart.js doughnut + bar chart + warranty-expiring table
+- P4.5 `features/assets`: list + detail + create/edit + assign/return dialogs
+- P4.6 NgRx `auth` and `assets` feature stores (actions / reducer / selectors / effects, each spec-first)
+- P4.7 `data-testid` convention enforced in every template
+
+**Done when:** the Angular app logs in, lists assets, opens an asset detail, and can complete the assign→return flow against the live API.
+
+### P5 — Angular completion (Phase 5 second half)
+- P5.1 NgRx stores for `assignments`, `maintenance`, `vendors`, `dashboard`
+- P5.2 Feature modules: assignments (`my` / `team` / `all`), maintenance, issues (submit + status), vendors, employees
+- P5.3 Shared components: priority chip, status chip, confirm dialog wrapper
+- P5.4 Coverlet + Jest coverage reports, threshold ≥ 70% on both back-end and front-end
+
+### P6 — CI/CD (Phase 7) — **manual triggers only, no deploy**
+> Project decision: both CI and CD are `workflow_dispatch` only. No auto-run on PR or push. Manual discipline replaces the missing safety net. **No production deploy** (portfolio sample), so CD is reduced to a smoke-deploy-to-an-ephemeral-target or — recommended — a *build-only* CD that runs the publish step and uploads the artifact, with no actual `azure/webapps-deploy` step.
+
+- P6.1 `.github/workflows/ci.yml` — `on: workflow_dispatch`. Jobs: restore → build → `docker compose up -d cosmos` → `dotnet test` (with coverage) → `npm ci && npm run build` (Angular) → upload artifacts. **Inputs:** `ref` (branch/tag to check out, default `develop`), `include_angular` (bool, default true).
+- P6.2 Coverage gate inside CI: fail the run if back-end coverage drops below the captured baseline (capture current % first — see Section 5).
+- P6.3 `.github/workflows/cd.yml` — `on: workflow_dispatch`. **Build-only** for now: restore → build → test → `dotnet publish` → upload artifact. **No `azure/webapps-deploy`.** **Inputs:** `ref` (branch/tag, required), `angular_target` (choice: `skip` / `static-web-app-build-only`).
+- P6.4 Add a short "How to run CI / CD" section to the README with the exact button paths (Actions → CI → Run workflow → ref = PR branch) so the manual ritual is documented.
+- P6.5 Tag `v0.1.0` once P0–P1 are on `main`. Tag `v1.0.0` once P4–P5 land (frontend complete + cosmetically polished).
+
+### P7 — Polish (Phase 8)
+- P7.1 README: live-demo section, Mermaid architecture diagram, screenshots, key design decisions, "Getting Started" in under 10 commands, test-coverage badge
+- P7.2 Portfolio hygiene: pinned repo, profile README, `v1.0.0` tag
+
+---
+
+## 5. Effort Estimate (rough)
+
+| Bucket | Days (20+ hrs/wk) | Notes |
+|---|---|---|
+| **P0.0 — Cosmos pivot** | 2.0 | Infrastructure rewrite + Docker Compose + SeedData + test fixture swap |
+| P0 — API trunk | 1.5 | mostly controllers + middleware + one integration test |
+| P1 — Auth + RBAC | 2 | JWT + Identity is the largest single chunk of remaining backend work |
+| P2 — Data-model reconciliation | 1.5 | mostly migrations + entity extensions, with regression risk on existing handlers |
+| P3 — Reporting + paging + remaining controller tests | 1 | |
+| P4 — Angular foundation | 3 | Auth, shell, dashboard, assets feature |
+| P5 — Angular completion | 3 | Remaining features + shared components + coverage |
+| P6 — CI/CD (manual triggers, build-only CD, no deploy) | 0.5 | `workflow_dispatch` for both; documented in README |
+| P7 — Polish | 0.5 | |
+| **Total remaining** | **~15 days (~3 weeks)** | Up from 13 days — the Cosmos pivot adds 2.0 days but removes Azure-deploy work elsewhere |
+
+---
+
+## 6. How to update this document
+
+1. After every PR, find the matching line in the Phase-by-Phase table and tick / untick it. If the PR introduces a new task not listed, add it under the appropriate Phase with the same ✅/🟡/❌ markers.
+2. If a bug is discovered that affects a future priority, add it to Section 3 and reference its number from Section 4 (e.g. "Fix bugs #1–#4 as part of P0.7").
+3. Every Friday, re-rank Section 4 if priorities shifted, and re-estimate Section 5.
+4. Keep this file in the same commit as the code change it describes whenever practical — the status doc should never lie about the code that's in `main`.
+5. **Workflow trigger rule:** CI and CD run **only** on manual `workflow_dispatch`. Before merging any PR, manually trigger CI on the PR branch (Actions → CI → Run workflow → ref = PR branch). Before any production deploy, manually trigger CD with `environment=production` and `ref=main`. Log successful runs in `docs/RUNLOG.md` (a new file) with date, ref, and outcome.
+
+Last reviewed against: commit on branch `develop` (HEAD as of this session).

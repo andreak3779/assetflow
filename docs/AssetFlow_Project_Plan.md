@@ -768,51 +768,85 @@ dotnet add package Microsoft.EntityFrameworkCore.InMemory
 
 ### ✅ Phase 7 — CI/CD Pipeline (1 day)
 
-**`.github/workflows/ci.yml`** — triggers on PRs to `develop` and `main`
+> **Decision:** both workflows are `workflow_dispatch` only. CI does **not** auto-run on PRs or push. Before merging a PR, manually trigger CI on the PR branch in the Actions tab.
+
+**`.github/workflows/ci.yml`** — manual trigger, defaults to `develop`
 ```yaml
 name: CI
 on:
-  pull_request:
-    branches: [develop, main]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branch or tag to build"
+        required: false
+        default: "develop"
+        type: string
+      include_angular:
+        description: "Also build the Angular SPA"
+        required: false
+        default: true
+        type: boolean
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with: { ref: ${{ inputs.ref }} }
       - uses: actions/setup-dotnet@v4
-        with: { dotnet-version: '8.0.x' }
+        with: { dotnet-version: '10.0.x' }
       - run: dotnet restore
       - run: dotnet build --no-restore --configuration Release
       - run: dotnet test --no-build --configuration Release --verbosity normal
       - uses: actions/setup-node@v4
         with: { node-version: '20' }
-      - run: cd assetflow-ui && npm ci && npm run build
+      - if: inputs.include_angular
+        run: cd assetflow-ui && npm ci && npm run build
 ```
 
-**`.github/workflows/cd.yml`** — triggers on push to `main`
+**`.github/workflows/cd.yml`** — manual trigger, **build-only (no deploy)**
+
+> **Project decision:** AssetFlow is a portfolio sample, runs locally only (Cosmos DB Emulator). CD is therefore a publish-and-upload-artifact job, not a deploy job. Re-introducing an actual Azure deploy step would require provisioning App Service + Cosmos DB account + Key Vault + secrets — explicitly out of scope.
+
 ```yaml
 name: CD
 on:
-  push:
-    branches: [main]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branch or tag to build and publish"
+        required: true
+        type: string
+      angular_target:
+        description: "Angular build target"
+        required: false
+        default: "static"
+        type: choice
+        options: [skip, static]
 jobs:
-  deploy:
+  build-and-publish:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with: { ref: ${{ inputs.ref }} }
       - uses: actions/setup-dotnet@v4
-        with: { dotnet-version: '8.0.x' }
-      - run: dotnet publish src/AssetFlow.API -c Release -o ./publish
-      - uses: azure/webapps-deploy@v3
-        with:
-          app-name: 'assetflow-api'
-          publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
-          package: ./publish
+        with: { dotnet-version: '10.0.x' }
+      - run: dotnet restore
+      - run: dotnet build --no-restore --configuration Release
+      - run: dotnet test --no-build --configuration Release --verbosity normal
+      - run: dotnet publish src/AssetFlow.API -c Release -o ./publish --no-build
+      - uses: actions/upload-artifact@v4
+        with: { name: assetflow-api-publish, path: ./publish }
 ```
 
 **GitHub Secrets to Configure** (repo → Settings → Secrets and Variables → Actions)
-- [ ] `AZURE_WEBAPP_PUBLISH_PROFILE` — download from App Service → Deployment Center in Azure portal
-- [ ] `AZURE_SQL_CONNECTION_STRING` — store this in Key Vault; reference from App Service config
+- [ ] *(none required for portfolio mode)* — when production deploy is reintroduced, add `AZURE_WEBAPP_PUBLISH_PROFILE_*` and `COSMOS_CONNECTION_STRING`
+
+**Manual runbook** — record in `docs/RUNLOG.md` after each successful run:
+| When | What | Inputs | Outcome |
+|---|---|---|---|
+| Before merging PR | CI | `ref = <pr-branch>` | ✅/❌ |
+| After merge to `develop` (or on demand) | CD | `ref = develop` | ✅/❌ |
+| Before cutting `v*` tag | CD | `ref = <release-branch>` | ✅/❌ |
 
 ---
 
