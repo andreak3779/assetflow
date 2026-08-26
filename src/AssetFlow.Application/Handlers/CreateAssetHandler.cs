@@ -1,15 +1,18 @@
 using AssetFlow.Application.Abstractions;
 using AssetFlow.Application.Commands;
 using AssetFlow.Domain.Entities;
+using AssetFlow.Domain.Exceptions;
 using AssetFlow.Domain.ValueObjects;
 using MediatR;
 
 namespace AssetFlow.Application.Handlers;
 
 /// <summary>
-/// Creates a new asset. Rejects duplicate tags with an
-/// <see cref="InvalidOperationException"/> and lets domain-level
-/// validation (tag format, name) propagate.
+/// Creates a new asset. Rejects duplicate tags with
+/// <see cref="DuplicateAssetTagException"/> (mapped to HTTP 409 by the
+/// global exception middleware) and lets domain-level validation
+/// (tag format, name) propagate as <see cref="System.ArgumentException"/>
+/// (mapped to HTTP 400).
 /// </summary>
 public class CreateAssetHandler : IRequestHandler<CreateAssetCommand, Guid>
 {
@@ -26,8 +29,7 @@ public class CreateAssetHandler : IRequestHandler<CreateAssetCommand, Guid>
         var tag = AssetTag.Create(dto.Tag); // throws ArgumentException for invalid format
 
         if (await _uow.Assets.TagExistsAsync(tag, cancellationToken))
-            throw new InvalidOperationException(
-                $"Asset tag '{dto.Tag}' is already in use.");
+            throw new DuplicateAssetTagException(dto.Tag);
 
         var asset = Asset.Create(
             tag,

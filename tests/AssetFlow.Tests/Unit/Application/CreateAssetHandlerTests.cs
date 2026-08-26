@@ -2,6 +2,7 @@ using AssetFlow.Application.Commands;
 using AssetFlow.Application.Dtos;
 using AssetFlow.Application.Handlers;
 using AssetFlow.Domain.Enums;
+using AssetFlow.Domain.Exceptions;
 using AssetFlow.Tests.Builders;
 using AssetFlow.Tests.Fakes;
 using FluentAssertions;
@@ -44,8 +45,12 @@ public class CreateAssetHandlerTests
     }
 
     [Fact]
-    public async Task Handle_WithDuplicateTag_ShouldThrowAndNotSave()
+    public async Task Handle_WithDuplicateTag_ShouldThrowDuplicateAssetTagExceptionAndNotSave()
     {
+        // Bug-follow-up: the handler used to throw InvalidOperationException,
+        // which the global exception middleware would have mapped to 500.
+        // DuplicateAssetTagException derives from DomainException and maps
+        // to 409 Conflict — the correct client error.
         var existingAsset = new AssetBuilder().WithTag("AST-00010").Build();
         await _uow.Assets.AddAsync(existingAsset);
 
@@ -63,7 +68,7 @@ public class CreateAssetHandlerTests
 
         var act = async () => await CreateHandler().Handle(command, default);
 
-        await act.Should().ThrowAsync<InvalidOperationException>()
+        await act.Should().ThrowAsync<DuplicateAssetTagException>()
             .WithMessage("*already in use*");
         _uow.SaveChangesCallCount.Should().Be(0);
         _uow.Assets.All.Should().HaveCount(1); // only the existing one

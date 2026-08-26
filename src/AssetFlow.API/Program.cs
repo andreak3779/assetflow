@@ -1,15 +1,28 @@
+using AssetFlow.API.Middleware;
 using AssetFlow.Application;
 using AssetFlow.Infrastructure;
 using AssetFlow.Infrastructure.Data;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
+// --- Services ----------------------------------------------------------
+
+// OpenAPI generation (P0.6: native Microsoft.AspNetCore.OpenApi, not
+// Swashbuckle). The spec is served at /openapi/v1.json in Development.
 builder.Services.AddOpenApi();
+
+// Cosmos-backed DbContext. The connection string is committed to
+// appsettings.json (local-only emulator default — see P0.0.9 in the
+// status doc) and can be overridden via env var ConnectionStrings__AssetFlowDb.
 builder.Services.AddInfrastructureServices(
     builder.Configuration.GetConnectionString("AssetFlowDb")
     ?? throw new InvalidOperationException("ConnectionStrings:AssetFlowDb is not configured."));
+
+// MediatR + FluentValidation + the validation pipeline behaviour.
 builder.Services.AddApplicationServices();
+
+// Controllers — discovered by the framework via the [ApiController] attribute.
+builder.Services.AddControllers();
 
 // Cosmos has no relational migrations. The bootstrapper is the equivalent of
 // `db.Database.Migrate()` — it EnsureCreatedAsync()s the database on startup
@@ -18,12 +31,30 @@ builder.Services.AddHostedService<CosmosBootstrapper>();
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
+// --- Pipeline ----------------------------------------------------------
+
+// ExceptionMiddleware is first so every downstream error becomes a
+// well-shaped ProblemDetails response. See the doc-comment on
+// ExceptionMiddleware for the status-code mapping.
+app.UseExceptionMiddleware();
+
+// Disable HTTPS redirect in tests (the WebApplicationFactory host is HTTP).
+// Production keeps UseHttpsRedirection.
+if (!app.Environment.IsEnvironment("Testing"))
+{
+    app.UseHttpsRedirection();
+}
+
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
 }
 
-app.UseHttpsRedirection();
+app.MapControllers();
 
 app.Run();
+
+// Marker for WebApplicationFactory<Program> in the integration tests.
+// Without this line, the implicit Program class is internal and the
+// factory cannot resolve the entry point.
+public partial class Program;

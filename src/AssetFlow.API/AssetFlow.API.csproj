@@ -20,7 +20,16 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\AssetFlow.Application\AssetFlow.Application.csproj" />
     <ProjectReference Include="..\AssetFlow.Infrastructure\AssetFlow.Infrastructure.csproj" />
   </ItemGroup>
+
+  <!--
+    P0: minimal-API endpoint mapping is in Program.cs; controllers live under
+    Controllers/. Swashbuckle is intentionally not pulled in for P0 — the
+    native Microsoft.AspNetCore.OpenApi + MapOpenApi() give us a spec at
+    /openapi/v1.json and the dev UI at /openapi. P0.6 (post-P0) will
+    evaluate whether to swap in Swashbuckle for a richer Swagger UI.
+  -->
 
 </Project>

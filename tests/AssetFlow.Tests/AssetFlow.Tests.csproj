@@ -30,6 +30,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\AssetFlow.API\AssetFlow.API.csproj" />
     <ProjectReference Include="..\..\src\AssetFlow.Application\AssetFlow.Application.csproj" />
     <ProjectReference Include="..\..\src\AssetFlow.Domain\AssetFlow.Domain.csproj" />
     <ProjectReference Include="..\..\src\AssetFlow.Infrastructure\AssetFlow.Infrastructure.csproj" />

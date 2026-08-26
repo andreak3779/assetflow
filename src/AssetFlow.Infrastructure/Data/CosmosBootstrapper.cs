@@ -7,19 +7,18 @@ using Microsoft.Extensions.Logging;
 namespace AssetFlow.Infrastructure.Data;
 
 /// <summary>
-/// Hosted service that ensures the Cosmos database (and its containers)
-/// exist on application start.
+/// Hosted service that ensures the database (and its containers) exist
+/// on application start.
 ///
-/// Cosmos has no relational migrations, so the equivalent of
-/// <c>db.Database.Migrate()</c> is <c>db.Database.EnsureCreatedAsync()</c>.
-/// It is idempotent: no-op when the database already exists.
+/// Originally named for the P0.0 Cosmos pivot; now provider-aware so the
+/// integration tests can run against SQLite when the Cosmos emulator
+/// isn't reachable. In both cases, <c>EnsureCreatedAsync</c> is the
+/// substitute for relational migrations — Cosmos has no migrations, and
+/// the SQLite test fallback has no migrations either (the original
+/// EF migrations were deleted in the P0.0 pivot).
 ///
-/// Each entity's container name and partition key are pulled from the EF model
-/// metadata (i.e. from the <c>IEntityTypeConfiguration&lt;T&gt;</c> files), so
-/// this log line is a useful smoke test that the configurations are loaded.
-///
-/// Seeding (4 categories, 2 vendors, ...) is intentionally NOT done here —
-/// that is <see cref="SeedDataHostedService"/> in P0.0.6.
+/// P0.0.6 (the reference-data seed) is owned by a separate
+/// <c>SeedDataHostedService</c> and is intentionally NOT here.
 /// </summary>
 public class CosmosBootstrapper : IHostedService
 {
@@ -37,28 +36,47 @@ public class CosmosBootstrapper : IHostedService
         using var scope = _services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AssetFlowDbContext>();
 
-        _logger.LogInformation("Cosmos: ensuring database '{Database}' exists...", db.Database.GetDbConnection().Database);
+        var providerName = db.Database.ProviderName ?? string.Empty;
+        var isCosmos = providerName.Contains("Cosmos", StringComparison.OrdinalIgnoreCase);
 
-        var created = await db.Database.EnsureCreatedAsync(cancellationToken);
-
-        _logger.LogInformation(created
-            ? "Cosmos: database created."
-            : "Cosmos: database already existed.");
-
-        // Walk the model and report each container with its partition key.
-        // Anything missing here would mean a configuration wasn't loaded.
-        var entityTypes = db.Model.GetEntityTypes()
-            .Where(et => et.GetTableName() is not null) // skip Identity entities (no container mapping)
-            .OrderBy(et => et.GetTableName());
-
-        _logger.LogInformation("Cosmos: {Count} domain containers in model:", entityTypes.Count());
-        foreach (var et in entityTypes)
+        if (isCosmos)
         {
-            var containerName = et.GetTableName();
-            // GetPartitionKeyPropertyName lives on the Cosmos extension methods.
-            var partitionProperty = et.GetPartitionKeyPropertyName();
-            var partitionDisplay = partitionProperty ?? "(default /id)";
-            _logger.LogInformation("  - {Container,-20} partition = /{Partition}", containerName, partitionDisplay);
+            var created = await db.Database.EnsureCreatedAsync(cancellationToken);
+
+            _logger.LogInformation(created
+                ? "Cosmos: database created ({Provider})."
+                : "Cosmos: database already existed ({Provider}).",
+                providerName);
+
+            // Walk the model and log each container + its partition key.
+            // Anything missing here means a configuration wasn't loaded.
+            var entityTypes = db.Model.GetEntityTypes()
+                .Where(et => et.GetTableName() is not null)
+                .OrderBy(et => et.GetTableName())
+                .ToList();
+
+            _logger.LogInformation(
+                "Cosmos: {Count} domain containers in model.",
+                entityTypes.Count);
+
+            foreach (var et in entityTypes)
+            {
+                var containerName = et.GetTableName();
+                var partitionProperty = et.GetPartitionKeyPropertyName();
+                var partitionDisplay = partitionProperty ?? "(default /id)";
+                _logger.LogInformation(
+                    "  - {Container,-20} partition = /{Partition}",
+                    containerName, partitionDisplay);
+            }
+        }
+        else
+        {
+            // SQLite fallback (integration tests only — production runs on
+            // Cosmos). EnsureCreated synthesises the schema from the model.
+            _logger.LogInformation(
+                "{Provider}: synthesising schema via EnsureCreated.",
+                providerName);
+            await db.Database.EnsureCreatedAsync(cancellationToken);
         }
     }
 

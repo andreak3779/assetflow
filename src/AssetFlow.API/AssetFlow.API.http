@@ -1,6 +1,120 @@
+### AssetFlow API — REST client scratchpad
+### Use the REST Client extension in VS Code, or JetBrains' HTTP client.
+
 @AssetFlow.API_HostAddress = http://localhost:5273
 
-GET {{AssetFlow.API_HostAddress}}/weatherforecast/
+### --- Assets: list (paged, filtered) ---
+
+GET {{AssetFlow.API_HostAddress}}/api/assets?pageNumber=1&pageSize=50
 Accept: application/json
 
 ###
+
+GET {{AssetFlow.API_HostAddress}}/api/assets?status=Available&pageNumber=1&pageSize=50
+Accept: application/json
+
+###
+
+### --- Assets: get by id ---
+
+GET {{AssetFlow.API_HostAddress}}/api/assets/00000000-0000-0000-0000-000000000000
+Accept: application/json
+
+###
+
+### --- Assets: create ---
+
+POST {{AssetFlow.API_HostAddress}}/api/assets
+Content-Type: application/json
+
+{
+  "dto": {
+    "tag": "AST-00001",
+    "name": "Dell Latitude 5540",
+    "categoryId": "00000000-0000-0000-0000-000000000001",
+    "vendorId": null,
+    "serialNumber": "SN-12345",
+    "model": "Latitude 5540",
+    "purchaseDate": "2025-01-15T00:00:00+00:00",
+    "warrantyExpiresAt": "2028-01-15T00:00:00+00:00",
+    "notes": "Assigned to engineering pool"
+  },
+  "createdByUserId": "admin"
+}
+
+###
+
+### --- Assets: update ---
+
+PUT {{AssetFlow.API_HostAddress}}/api/assets/00000000-0000-0000-0000-000000000000
+Content-Type: application/json
+
+{
+  "assetId": "00000000-0000-0000-0000-000000000000",
+  "name": "Dell Latitude 5540 (refurb)",
+  "vendorId": null,
+  "categoryId": "00000000-0000-0000-0000-000000000001",
+  "serialNumber": "SN-12345",
+  "model": "Latitude 5540",
+  "purchaseDate": "2025-01-15T00:00:00+00:00",
+  "warrantyExpiresAt": "2028-01-15T00:00:00+00:00",
+  "notes": "Refurb unit — battery replaced 2026-02-01"
+}
+
+###
+
+### --- Assets: assign ---
+
+POST {{AssetFlow.API_HostAddress}}/api/assets/00000000-0000-0000-0000-000000000000/assign
+Content-Type: application/json
+
+{
+  "employeeId": "00000000-0000-0000-0000-000000000002",
+  "assignedByUserId": "admin"
+}
+
+###
+
+### --- Assets: return ---
+
+POST {{AssetFlow.API_HostAddress}}/api/assets/00000000-0000-0000-0000-000000000000/return
+Content-Type: application/json
+
+{
+  "returnedByUserId": "admin"
+}
+
+###
+
+### --- Lookups: vendors ---
+
+GET {{AssetFlow.API_HostAddress}}/api/vendors
+Accept: application/json
+
+###
+
+### --- Lookups: categories ---
+
+GET {{AssetFlow.API_HostAddress}}/api/categories
+Accept: application/json
+
+###
+
+### --- Lookups: departments ---
+
+GET {{AssetFlow.API_HostAddress}}/api/departments
+Accept: application/json
+
+###
+
+### --- Lookups: employees ---
+
+GET {{AssetFlow.API_HostAddress}}/api/employees
+Accept: application/json
+
+###
+
+### --- OpenAPI spec (Development only) ---
+
+GET {{AssetFlow.API_HostAddress}}/openapi/v1.json
+Accept: application/json

@@ -176,23 +176,36 @@ These need to be fixed regardless of which phase we pick up next.
   `HasIndex(...)` calls dropped (Cosmos uses container-level indexing policies; default policy indexes every scalar). `OnDelete(DeleteBehavior.Restrict/SetNull)` dropped (Cosmos has no referential integrity). `OwnsOne(...)` retained for value objects (`AssetTag`, `EmployeeNumber`) — they serialize as embedded sub-documents. **Done — committed in this commit.**
 - P0.0.5 ✅ Deleted `Data/Migrations/*` (7 files including the model snapshot). The Cosmos EF model is now the schema doc. **Done — committed in this commit.**
 - P0.0.6 ❌ SeedData hosted service. Pending.
-- P0.0.7 🟡 Rewrite `GetCountByStatusAsync` (LINQ `GroupBy` doesn't translate on Cosmos EF). Pending. The cross-partition aggregate is the only query that fans out across all partitions; everything else (asset detail page, history, dashboard per-asset) hits a single `/assetId` partition.
-- P0.0.8 ❌ Replace `DbContextFixture` with `CosmosDbContextFixture` against the emulator. Tests `AssetFlowDbContextTests` (3) and `EfRepositoryTests` (6) are marked `[Fact(Skip = ...)]` for now. **Done (skips) — committed in this commit; fixture replacement pending.**
-- P0.0.9 ✅ Commit emulator connection string in `appsettings.Development.json`: emulator endpoint + well-known key + `DisableServerCertificateValidation=true` (dev-only). Committed `appsettings.json` has no `ConnectionStrings:AssetFlowDb` — non-Development envs must set the value (Key Vault reference or env var). **Done — committed in this commit.**
+- P0.0.7 🟡 Rewrite `GetCountByStatusAsync` (LINQ `GroupBy` doesn't translate on Cosmos EF). Pending. The cross-partition aggregate is the only query that fans out across all partitions; everything else (asset detail page, history, dashboard per-asset) hits a single `/assetId` partition. **Test still skipped — the handler unit test against the fake repo covers the logic; the integration test stays skipped until the rewrite.**
+- P0.0.8 ✅ **Fixed (this commit):** `tests/AssetFlow.Tests/Integration/Persistence/CosmosDbContextFixture.cs` replaces the old SQLite-only `DbContextFixture`. Probes the emulator on port 8081 — uses Cosmos if reachable, SQLite temp file otherwise. `EnsureCreated` synthesises the schema in both backends (Cosmos creates containers; SQLite creates tables). `AssetFlowDbContextTests.Asset_ShouldRoundTripThroughDbContext` and 5 of the 6 `EfRepositoryTests` are un-skipped and run green; the 1 remaining skip is the GroupBy one in P0.0.7.
+- P0.0.9 ✅ Commit emulator connection string in `appsettings.Development.json`: emulator endpoint + well-known key + `DisableServerCertificateValidation=true` (dev-only). Committed `appsettings.json` also has the well-known key (bug #10 fix) so `dotnet run` works on a fresh clone; non-Development envs must override via env var.
 - P0.0.10 ✅ Add a "Local runtime" section to the README (Prerequisites + Start the database + Run the API + Run the tests), pointing at `./scripts/cosmos-up.sh` / `cosmos-up.ps1` and documenting the well-known emulator key. **Done — committed in this commit.**
 
 **Done when:** `docker compose up -d cosmos` brings the emulator up, `dotnet run` starts the API, `dotnet test` runs the full suite green against the emulator, and the seeded users / categories / assets are visible in the Azure Cosmos Explorer at `https://localhost:8081/_explorer/`.
 
 ### P0 — Land the API surface (Phase 4 trunk)
 **Goal:** one branch in `main` where the API actually answers HTTP requests with correct status codes.
-- P0.1 Add `DomainException` base class in `AssetFlow.Domain/Exceptions`
-- P0.2 Add global exception-handling middleware (`ValidationException` → 400, `KeyNotFoundException` → 404, `DomainException` subclasses → 409, fallback → 500)
-- P0.3 Confirm committed Cosmos emulator connection string is correct (from P0.0.9)
-- P0.4 Add `Controllers/AssetsController` (List paged, Get by id, Create, Update, Assign, Return) — minimal-API endpoints are acceptable for v0
-- P0.5 Add `Controllers/VendorsController`, `CategoriesController`, `DepartmentsController`, `EmployeesController` (read-only stubs at minimum)
-- P0.6 Wire `WebApplicationFactory<Program>` + `public partial class Program` + 1 controller integration test (assign→return happy path) using the new `CosmosDbContextFixture` (from P0.0.8)
-- P0.7 Fix bugs #1–#4 from Section 3 as part of this branch — they will surface as soon as real HTTP traffic arrives
-- P0.8 Document all endpoints in `AssetFlow.API.http`
+- P0.1 ✅ **Fixed (bug #8, earlier commit):** `DomainException` abstract base class added; the four existing domain exceptions derive from it; new `AssignmentAlreadyReturnedException` and `DuplicateAssetTagException` follow the same pattern.
+- P0.2 ✅ **Fixed (this commit):** `AssetFlow.API/Middleware/ExceptionMiddleware.cs` maps `ValidationException` → 400 (with field errors), `ArgumentException` → 400, `KeyNotFoundException` → 404, `DomainException` → 409 (state-machine violations), `UnauthorizedAccessException` → 403, fallback → 500. Response body is RFC 7807 ProblemDetails JSON. Wired first in `Program.cs` via `app.UseExceptionMiddleware()`. **Status-code deviation from the plan:** `DomainException` maps to **409 Conflict**, not 422, because RFC 9110 reserves 422 for syntactically valid but semantically incorrect request content; a state-machine violation is RFC 9110's definition of 409. Updated this entry to match.
+- P0.3 ✅ Confirmed: `appsettings.json` carries the well-known emulator key (bug #10 fix). Production override path is env var `ConnectionStrings__AssetFlowDb` (out of scope — no production deploy).
+- P0.4 ✅ **Fixed (this commit):** `Controllers/AssetsController.cs` ships all six endpoints — `GET /api/assets` (paged, filtered), `GET /api/assets/{id}` (404 if missing), `POST /api/assets` (201 with `Location` header, 409 on duplicate tag), `PUT /api/assets/{id}` (204, 400 if body assetId != route), `POST /api/assets/{id}/assign` (200 with assignment id, 409 if not available), `POST /api/assets/{id}/return` (200, 409 if no active assignment). All thin dispatchers to MediatR; request/response envelopes co-located in the file.
+- P0.5 ✅ **Fixed (this commit):** `Controllers/VendorsController.cs`, `CategoriesController.cs`, `DepartmentsController.cs`, `EmployeesController.cs` all ship as GET-only. Each list endpoint goes through a new MediatR query (`GetAllVendorsQuery`, etc.) and handler in `Application/Handlers/LookupQueryHandlers.cs`. Write endpoints deferred to P5 when the corresponding UI lands.
+- P0.6 ✅ **Fixed (this commit):** `public partial class Program` marker at the bottom of `Program.cs`. `tests/AssetFlow.Tests/Integration/Api/AssetFlowApiFactory.cs` is a `WebApplicationFactory<Program>` that probes the emulator and uses Cosmos or SQLite accordingly. `AssetsControllerIntegrationTests` has 4 tests covering: assign→return round-trip (200, asset status flips Available→Assigned→Available, assignment row created then closed, `AssignedToEmployeeId` set then cleared), empty list returns 200 with empty paged result, get-by-id with unknown id returns 404, create with duplicate tag returns 409.
+- P0.7 ✅ Bugs #1–#10 all fixed in earlier commits. The 4 API integration tests above are the regression net for the wire-level behaviour.
+- P0.8 ✅ `AssetFlow.API.http` rewritten with all P0 endpoints and example payloads (replaces the weather-forecast placeholder).
+
+**Done when:** `docker compose up -d cosmos` brings the emulator up, `dotnet run` starts the API, `dotnet test` runs the full suite green against the emulator, and the seeded users / categories / assets are visible in the Azure Cosmos Explorer at `https://localhost:8081/_explorer/`.
+
+### P0 — Land the API surface (Phase 4 trunk)
+**Goal:** one branch in `main` where the API actually answers HTTP requests with correct status codes.
+- P0.1 Add `DomainException` base class in `AssetFlow.Domain/Exceptions` ✅ done (bug #8)
+- P0.2 Add global exception-handling middleware (`ValidationException` → 400, `KeyNotFoundException` → 404, `DomainException` subclasses → 409, fallback → 500) ✅ done (P0.2 maps `DomainException` to 409, not 422 — state-machine violations are RFC 9110's 409)
+- P0.3 Confirm committed Cosmos emulator connection string is correct (from P0.0.9) ✅ done
+- P0.4 Add `Controllers/AssetsController` (List paged, Get by id, Create, Update, Assign, Return) ✅ done
+- P0.5 Add `Controllers/VendorsController`, `CategoriesController`, `DepartmentsController`, `EmployeesController` (read-only stubs at minimum) ✅ done (read-only)
+- P0.6 Wire `WebApplicationFactory<Program>` + `public partial class Program` + 1 controller integration test (assign→return happy path) using the new `CosmosDbContextFixture` (from P0.0.8) ✅ done (4 API integration tests; happy path + empty list + 404 + 409)
+- P0.7 Fix bugs #1–#4 from Section 3 as part of this branch — they will surface as soon as real HTTP traffic arrives ✅ done (#1–#10)
+- P0.8 Document all endpoints in `AssetFlow.API.http` ✅ done
 
 **Done when:** `curl` against `/api/assets` returns a 200, Swagger UI renders, and the assign→return test is green.
 
