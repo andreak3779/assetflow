@@ -1,3 +1,4 @@
+using AssetFlow.Domain.Exceptions;
 using AssetFlow.Domain.Interfaces;
 
 namespace AssetFlow.Domain.Entities;
@@ -32,7 +33,7 @@ public class AssetAssignment
     public void Return(string returnedByUserId, IDateTimeProvider dateTimeProvider)
     {
         if (!IsActive)
-            throw new InvalidOperationException("Assignment is already returned.");
+            throw new AssignmentAlreadyReturnedException(Id);
 
         ReturnedAt = dateTimeProvider.UtcNow;
         ReturnedByUserId = returnedByUserId;

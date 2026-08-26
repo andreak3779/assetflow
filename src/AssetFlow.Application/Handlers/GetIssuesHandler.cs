@@ -7,8 +7,10 @@ namespace AssetFlow.Application.Handlers;
 
 /// <summary>
 /// Query handler for a paged list of asset issues, optionally filtered by
-/// status and asset id. Uses the repository's <c>GetAllAsync</c> /
-/// <c>GetByAssetIdAsync</c> methods depending on the filter combination.
+/// status and asset id. Both the filter and the paging are pushed into
+/// the repository (bug #6): the handler previously loaded every matching
+/// row into memory and then paged in-process, which made
+/// <c>GetIssuesQueryValidator.MaxPageSize</c> effectively useless.
 /// </summary>
 public class GetIssuesHandler : IRequestHandler<GetIssuesQuery, PagedResultDto<AssetIssueDto>>
 {
@@ -25,26 +27,14 @@ public class GetIssuesHandler : IRequestHandler<GetIssuesQuery, PagedResultDto<A
         var page = request.PageNumber;
         var size = request.PageSize;
 
-        // Pick the narrowest repository method based on the filter combination.
-        // When both assetId and status are supplied, the new combined method pushes
-        // the filter into SQL; otherwise we use the existing single-filter methods.
-        IReadOnlyList<Domain.Entities.AssetIssue> issues =
-            (request.AssetId, request.Status) switch
-            {
-                ({ } assetId, { } status) =>
-                    await _uow.AssetIssues.GetByAssetIdAndStatusAsync(assetId, status, cancellationToken),
-                ({ } assetId, null) =>
-                    await _uow.AssetIssues.GetByAssetIdAsync(assetId, cancellationToken),
-                (null, { } status) =>
-                    await _uow.AssetIssues.GetAllAsync(status, cancellationToken),
-                (null, null) =>
-                    await _uow.AssetIssues.GetAllAsync(null, cancellationToken),
-            };
+        // Single round-trip pair: one count, one page. Both run at the store
+        // (EF translates the Skip/Take to the provider's native pagination).
+        var total = await _uow.AssetIssues.GetFilteredCountAsync(
+            request.Status, request.AssetId, cancellationToken);
+        var issues = await _uow.AssetIssues.GetFilteredPagedAsync(
+            request.Status, request.AssetId, page, size, cancellationToken);
 
-        var total = issues.Count;
         var items = issues
-            .Skip((page - 1) * size)
-            .Take(size)
             .Select(i => new AssetIssueDto(
                 i.Id, i.AssetId, i.ReportedBy, i.Description,
                 i.Status.ToString(), i.ReportedAt, i.ResolvedAt, i.ClosedAt,

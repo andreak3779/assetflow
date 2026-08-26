@@ -98,4 +98,27 @@ public class CreateMaintenanceRecordHandlerTests
         await act.Should().ThrowAsync<InvalidStatusTransitionException>();
         _uow.SaveChangesCallCount.Should().Be(0);
     }
+
+    [Fact]
+    public async Task Handle_WhenAssetIsAssigned_ShouldThrowAssetNotAvailableExceptionAndNotSave()
+    {
+        // Regression for bug #2: SendToMaintenance used to allow an Assigned asset
+        // through, which would have left the asset UnderMaintenance while an
+        // AssetAssignment row still had ReturnedAt == null. Caller must close the
+        // active assignment first (via ReturnAssetHandler).
+        var asset = new AssetBuilder().BuildAssigned();
+        await _uow.Assets.AddAsync(asset);
+
+        var command = new CreateMaintenanceRecordCommand(
+            AssetId: asset.Id,
+            Description: "Replace battery",
+            PerformedBy: "tech-1",
+            VendorId: null);
+
+        var act = async () => await CreateHandler().Handle(command, default);
+
+        await act.Should().ThrowAsync<AssetNotAvailableException>();
+        _uow.SaveChangesCallCount.Should().Be(0);
+        _uow.MaintenanceRecords.All.Should().BeEmpty();
+    }
 }

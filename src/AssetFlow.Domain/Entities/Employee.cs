@@ -3,7 +3,7 @@ using AssetFlow.Domain.ValueObjects;
 namespace AssetFlow.Domain.Entities;
 public class Employee
 {
-    public Guid EmployeeID { get; private set; }
+    public Guid Id { get; private set; }
     public EmployeeNumber EmployeeNumber { get; private set; }
     public string FirstName { get; private set; }
     public string LastName { get; private set; }
@@ -30,7 +30,7 @@ public class Employee
 
         return new Employee
         {
-            EmployeeID = Guid.NewGuid(),
+            Id = Guid.NewGuid(),
             EmployeeNumber = employeeNumber,
             FirstName = firstName,
             LastName = lastName,

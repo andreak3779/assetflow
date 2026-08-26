@@ -1,5 +1,4 @@
 using AssetFlow.Domain.Entities;
-using AssetFlow.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -9,7 +8,9 @@ public class MaintenanceRecordConfiguration : IEntityTypeConfiguration<Maintenan
 {
     public void Configure(EntityTypeBuilder<MaintenanceRecord> builder)
     {
-        builder.ToTable("MaintenanceRecords");
+        // Partitioned by /assetId: maintenance records are read alongside the asset.
+        builder.ToContainer("MaintenanceRecords");
+        builder.HasPartitionKey(r => r.AssetId);
         builder.HasKey(r => r.Id);
 
         builder.Property(r => r.Description).HasMaxLength(2000).IsRequired();
@@ -25,10 +26,6 @@ public class MaintenanceRecordConfiguration : IEntityTypeConfiguration<Maintenan
 
         builder.HasOne<Asset>()
             .WithMany()
-            .HasForeignKey(r => r.AssetId)
-            .OnDelete(DeleteBehavior.Restrict);
-
-        builder.HasIndex(r => new { r.AssetId, r.ScheduledAt })
-            .HasDatabaseName("IX_MaintenanceRecords_AssetId_ScheduledAt");
+            .HasForeignKey(r => r.AssetId);
     }
 }

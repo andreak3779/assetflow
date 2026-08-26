@@ -10,6 +10,14 @@ public class Asset
     public string Name { get; private set; }
     public Guid CategoryId { get; private set; } = Guid.NewGuid();
     public AssetStatus Status { get; private set; } = AssetStatus.Available;
+    /// <summary>
+    /// The employee currently holding the asset, or <c>null</c> if the asset
+    /// is not assigned. Updated atomically by <see cref="AssignTo"/> and
+    /// <see cref="Return"/>. Acts as a secondary guard against the
+    /// "one active assignment" rule — a handler can read this without
+    /// hitting the assignment repository.
+    /// </summary>
+    public Guid? AssignedToEmployeeId { get; private set; }
     public Guid? VendorId { get; private set; }
     public string? SerialNumber { get; private set; }
     public string? Model { get; private set; }
@@ -38,6 +46,9 @@ public class Asset
     /// Creates a new asset. The category id is required (FK constraint);
     /// pass <see cref="Guid.Empty"/> only when the asset is intentionally
     /// uncategorised — callers should resolve a real category id first.
+    /// Optional descriptive fields (vendor, serial, model, dates, notes)
+    /// default to null; pass them to <see cref="UpdateDetails"/> later
+    /// if you want to populate them at creation time.
     /// </summary>
     public static Asset Create(AssetTag tag, string name, Guid? vendorId, Guid categoryId)
     {
@@ -45,6 +56,36 @@ public class Asset
             throw new ArgumentException("CategoryId must be a non-empty Guid.", nameof(categoryId));
 
         return new Asset(tag, name, vendorId, categoryId);
+    }
+
+    /// <summary>
+    /// Creates a new asset with all descriptive fields populated in one
+    /// factory call. Prefer this overload in <c>CreateAssetHandler</c> so
+    /// the create and update code paths don't double-write the same
+    /// properties (see status doc bug #4).
+    /// </summary>
+    public static Asset Create(
+        AssetTag tag,
+        string name,
+        Guid categoryId,
+        Guid? vendorId,
+        string? serialNumber,
+        string? model,
+        DateTimeOffset? purchaseDate,
+        DateTimeOffset? warrantyExpiresAt,
+        string? notes)
+    {
+        var asset = Create(tag, name, vendorId, categoryId);
+        asset.UpdateDetails(
+            name: name,
+            vendorId: vendorId,
+            categoryId: categoryId,
+            serialNumber: serialNumber,
+            model: model,
+            purchaseDate: purchaseDate,
+            warrantyExpiresAt: warrantyExpiresAt,
+            notes: notes);
+        return asset;
     }
 
     /// <summary>
@@ -80,6 +121,9 @@ public class Asset
 
     public void AssignTo(Guid employeeId)
     {
+        if (employeeId == Guid.Empty)
+            throw new ArgumentException("EmployeeId must be a non-empty Guid.", nameof(employeeId));
+
         if (Status == AssetStatus.Assigned)
             throw new AssetAlreadyAssignedException(employeeId);
 
@@ -87,14 +131,23 @@ public class Asset
             throw new AssetNotAvailableException(employeeId);
 
         Status = AssetStatus.Assigned;
+        AssignedToEmployeeId = employeeId;
     }
 
     public void SendToMaintenance()
     {
+        // The one-active-assignment rule: an asset that is currently
+        // checked out cannot be sent to maintenance. Force the caller to
+        // close the active assignment first (via ReturnAssetHandler) so the
+        // audit trail stays consistent.
+        if (Status == AssetStatus.Assigned)
+            throw new AssetNotAvailableException(
+                "Cannot send an assigned asset to maintenance; return it first.");
+
         if (Status == AssetStatus.UnderMaintenance)
             throw new AssetNotAvailableException();
 
-        if (Status == AssetStatus.Return || Status == AssetStatus.Retired || Status == AssetStatus.Disposed)
+        if (Status == AssetStatus.Retired || Status == AssetStatus.Disposed)
             throw new InvalidStatusTransitionException();
 
         Status = AssetStatus.UnderMaintenance;
@@ -104,7 +157,7 @@ public class Asset
     public void Dispose()
     {
 
-        if (Status == AssetStatus.Disposed || Status == AssetStatus.Available || Status == AssetStatus.Return)
+        if (Status == AssetStatus.Disposed || Status == AssetStatus.Available)
             throw new InvalidStatusTransitionException();
 
         if (Status == AssetStatus.Assigned)
@@ -121,6 +174,7 @@ public class Asset
                 $"Cannot return an asset in status '{Status}' to inventory.");
 
         Status = AssetStatus.Available;
+        AssignedToEmployeeId = null;
     }
     public void Retire()
     {

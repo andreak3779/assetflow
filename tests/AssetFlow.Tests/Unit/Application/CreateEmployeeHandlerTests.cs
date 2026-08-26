@@ -31,7 +31,7 @@ public class CreateEmployeeHandlerTests
         id.Should().NotBeEmpty();
         _uow.Employees.All.Should().HaveCount(1);
         var employee = _uow.Employees.All.Single();
-        employee.EmployeeID.Should().NotBeEmpty();
+        employee.Id.Should().NotBeEmpty();
         employee.EmployeeNumber.Value.Should().Be("EMP-00010");
         employee.FirstName.Should().Be("Jane");
         employee.LastName.Should().Be("Doe");

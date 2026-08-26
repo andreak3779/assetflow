@@ -1,4 +1,5 @@
 using AssetFlow.Domain.Entities;
+using AssetFlow.Domain.Exceptions;
 using AssetFlow.Domain.Interfaces;
 using AssetFlow.Tests.Builders;
 using AssetFlow.Tests.Fakes;
@@ -37,11 +38,16 @@ public class AssetAssignmentTests
         assignment.ReturnedByUserId.Should().Be("user-2");
     }
     [Fact]
-    public void Close_WhenAlreadyClosed_ShouldThrowInvalidOperationException()
+    public void Return_WhenAlreadyClosed_ShouldThrowAssignmentAlreadyReturnedException()
     {
+        // Bug #8: this used to throw InvalidOperationException, breaking the
+        // symmetry with the other domain transitions. The new exception derives
+        // from DomainException so it maps to HTTP 409 Conflict via the P0.2
+        // global exception middleware.
         var assignment = CreateAssetAssignment("user-1", _clock);
         assignment.Return("user-2", _clock);
         var act = () => assignment.Return("user-3", _clock);
-        act.Should().Throw<InvalidOperationException>().WithMessage("*already returned*");
+        act.Should().Throw<AssignmentAlreadyReturnedException>()
+            .WithMessage("*already been returned*");
     }
 }

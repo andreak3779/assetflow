@@ -8,7 +8,6 @@ public interface IAssetRepository
 {
     Task<Asset?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
     Task<Asset?> GetByTagAsync(AssetTag tag, CancellationToken cancellationToken = default);
-    Task<IReadOnlyList<Asset>> GetPagedAsync(int pageNumber, int pageSize, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<Asset>> GetFilteredPagedAsync(
         AssetStatus? status,
         Guid? categoryId,

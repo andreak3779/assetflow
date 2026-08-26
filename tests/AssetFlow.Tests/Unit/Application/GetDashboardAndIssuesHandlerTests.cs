@@ -29,7 +29,7 @@ public class GetDashboardSummaryHandlerTests
         result.AvailableAssets.Should().Be(0);
         result.AssignedAssets.Should().Be(0);
         result.UnderMaintenanceAssets.Should().Be(0);
-        result.OpenIssues.Should().Be(0);
+        result.ActiveIssues.Should().Be(0);
         result.ActiveAssignments.Should().Be(0);
     }
 
@@ -55,16 +55,19 @@ public class GetDashboardSummaryHandlerTests
         // without throwing and returns a non-null summary; strict counts are
         // covered by the EF integration test against an isolated DB.
         result.Should().NotBeNull();
-        (result.OpenIssues >= 0).Should().BeTrue();
+        (result.ActiveIssues >= 0).Should().BeTrue();
         (result.ActiveAssignments >= 0).Should().BeTrue();
         var availableBefore = await _uow.Assets.GetCountByStatusAsync();
         availableBefore.Should().NotBeEmpty();
     }
 
     [Fact]
-    public async Task Handle_WithOpenIssues_ShouldCountNonClosedAndNonResolved()
+    public async Task Handle_WithOpenIssues_ShouldCountActiveIssues()
     {
         // Open (counted), InProgress (counted), Resolved (not counted), Closed (not counted)
+        // Bug #5: the field was previously called OpenIssues even though it
+        // counted both Open and InProgress. The new ActiveIssues name matches
+        // the lifecycle stage, not the Open enum value.
         await _uow.AssetIssues.AddAsync(new AssetIssueBuilder().Build());
         await _uow.AssetIssues.AddAsync(new AssetIssueBuilder().BuildInProgress());
         await _uow.AssetIssues.AddAsync(new AssetIssueBuilder().BuildResolved());
@@ -72,7 +75,7 @@ public class GetDashboardSummaryHandlerTests
 
         var result = await CreateHandler().Handle(new GetDashboardSummaryQuery(), default);
 
-        result.OpenIssues.Should().Be(2);
+        result.ActiveIssues.Should().Be(2);
     }
 
     [Fact]

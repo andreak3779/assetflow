@@ -8,7 +8,13 @@ public class AssetAssignmentConfiguration : IEntityTypeConfiguration<AssetAssign
 {
     public void Configure(EntityTypeBuilder<AssetAssignment> builder)
     {
-        builder.ToTable("AssetAssignments");
+        // Cosmos: container name + explicit partition key. We partition by /assetId
+        // because every read of an AssetAssignment happens in the context of its
+        // asset (detail page, history list, "active assignment" lookup). Point
+        // reads by Id still work, but they need a cross-partition query — acceptable
+        // because the assignment history page almost always starts from an asset.
+        builder.ToContainer("AssetAssignments");
+        builder.HasPartitionKey(a => a.AssetId);
         builder.HasKey(a => a.Id);
 
         builder.Property(a => a.AssignedByUserId)
@@ -18,21 +24,13 @@ public class AssetAssignmentConfiguration : IEntityTypeConfiguration<AssetAssign
         builder.Property(a => a.ReturnedByUserId)
             .HasMaxLength(128);
 
+        // Cosmos has no referential integrity. FK properties stay on the document.
         builder.HasOne<Asset>()
             .WithMany()
-            .HasForeignKey(a => a.AssetId)
-            .OnDelete(DeleteBehavior.Restrict);
+            .HasForeignKey(a => a.AssetId);
 
         builder.HasOne<Employee>()
             .WithMany()
-            .HasForeignKey(a => a.EmployeeId)
-            .OnDelete(DeleteBehavior.Restrict);
-
-        // Compound index — fast "active assignments for an asset" lookups.
-        builder.HasIndex(a => new { a.AssetId, a.ReturnedAt })
-            .HasDatabaseName("IX_AssetAssignments_AssetId_ReturnedAt");
-
-        builder.HasIndex(a => new { a.EmployeeId, a.ReturnedAt })
-            .HasDatabaseName("IX_AssetAssignments_EmployeeId_ReturnedAt");
+            .HasForeignKey(a => a.EmployeeId);
     }
 }

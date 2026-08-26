@@ -29,20 +29,16 @@ public class CreateAssetHandler : IRequestHandler<CreateAssetCommand, Guid>
             throw new InvalidOperationException(
                 $"Asset tag '{dto.Tag}' is already in use.");
 
-        var asset = Asset.Create(tag, dto.Name, dto.VendorId, dto.CategoryId);
-
-        // Populate optional descriptive fields on the same asset instance.
-        // UpdateDetails is reused (rather than expanding the factory) so the
-        // Update + Create code paths share the same validation.
-        asset.UpdateDetails(
-            name: dto.Name,
-            vendorId: dto.VendorId,
-            categoryId: dto.CategoryId,
-            serialNumber: dto.SerialNumber,
-            model: dto.Model,
-            purchaseDate: dto.PurchaseDate,
-            warrantyExpiresAt: dto.WarrantyExpiresAt,
-            notes: dto.Notes);
+        var asset = Asset.Create(
+            tag,
+            dto.Name,
+            dto.CategoryId,
+            dto.VendorId,
+            dto.SerialNumber,
+            dto.Model,
+            dto.PurchaseDate,
+            dto.WarrantyExpiresAt,
+            dto.Notes);
 
         await _uow.Assets.AddAsync(asset, cancellationToken);
         await _uow.SaveChangesAsync(cancellationToken);

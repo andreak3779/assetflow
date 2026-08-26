@@ -1,6 +1,6 @@
 namespace AssetFlow.Domain.Exceptions;
 
-public class InvalidStatusTransitionException : Exception
+public class InvalidStatusTransitionException : DomainException
 {
     public InvalidStatusTransitionException()
         : base("Invalid status transition")

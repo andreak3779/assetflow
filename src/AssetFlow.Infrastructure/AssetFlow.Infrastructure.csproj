@@ -24,6 +24,11 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
+    <!-- IHostedService lives in Hosting.Abstractions. Identity EF and EF Core Cosmos
+         pull it in transitively for ASP.NET Core hosts, but the Infrastructure project
+         compiles standalone (referenced by the test project) so we declare it explicitly
+         to keep CosmosBootstrapper compiling in all project graphs. -->
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.0" />
     <PackageReference Include="SQLitePCLRaw.lib.e_sqlite3" Version="3.50.3" />
   </ItemGroup>
 

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -13,9 +14,9 @@ namespace AssetFlow.Infrastructure.Data;
 /// <c>db.Database.Migrate()</c> is <c>db.Database.EnsureCreatedAsync()</c>.
 /// It is idempotent: no-op when the database already exists.
 ///
-/// Per-entity partition keys are declared in the <c>IEntityTypeConfiguration&lt;T&gt;</c>
-/// files (added in P0.0.4). Until then EF defaults every container's partition
-/// key to <c>/id</c>, which is fine for the local emulator.
+/// Each entity's container name and partition key are pulled from the EF model
+/// metadata (i.e. from the <c>IEntityTypeConfiguration&lt;T&gt;</c> files), so
+/// this log line is a useful smoke test that the configurations are loaded.
 ///
 /// Seeding (4 categories, 2 vendors, ...) is intentionally NOT done here —
 /// that is <see cref="SeedDataHostedService"/> in P0.0.6.
@@ -40,27 +41,25 @@ public class CosmosBootstrapper : IHostedService
 
         var created = await db.Database.EnsureCreatedAsync(cancellationToken);
 
-        if (created)
-            _logger.LogInformation("Cosmos: database created.");
-        else
-            _logger.LogInformation("Cosmos: database already existed.");
+        _logger.LogInformation(created
+            ? "Cosmos: database created."
+            : "Cosmos: database already existed.");
 
-        // List the entity sets the model discovered. Useful to verify that the
-        // entity configurations are being picked up and to confirm at a glance
-        // which containers will be provisioned on first write.
-        var containers = new[]
+        // Walk the model and report each container with its partition key.
+        // Anything missing here would mean a configuration wasn't loaded.
+        var entityTypes = db.Model.GetEntityTypes()
+            .Where(et => et.GetTableName() is not null) // skip Identity entities (no container mapping)
+            .OrderBy(et => et.GetTableName());
+
+        _logger.LogInformation("Cosmos: {Count} domain containers in model:", entityTypes.Count());
+        foreach (var et in entityTypes)
         {
-            nameof(AssetFlowDbContext.Assets),
-            nameof(AssetFlowDbContext.AssetAssignments),
-            nameof(AssetFlowDbContext.AssetIssues),
-            nameof(AssetFlowDbContext.Categories),
-            nameof(AssetFlowDbContext.Departments),
-            nameof(AssetFlowDbContext.Employees),
-            nameof(AssetFlowDbContext.MaintenanceRecords),
-            nameof(AssetFlowDbContext.Vendors),
-        };
-        _logger.LogInformation("Cosmos: {Count} domain containers in model: {Containers}",
-            containers.Length, string.Join(", ", containers));
+            var containerName = et.GetTableName();
+            // GetPartitionKeyPropertyName lives on the Cosmos extension methods.
+            var partitionProperty = et.GetPartitionKeyPropertyName();
+            var partitionDisplay = partitionProperty ?? "(default /id)";
+            _logger.LogInformation("  - {Container,-20} partition = /{Partition}", containerName, partitionDisplay);
+        }
     }
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;

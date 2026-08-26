@@ -39,6 +39,15 @@ public class AssignAssetHandlerTests
         _uow.AssetAssignments.All.Should().HaveCount(1);
         _uow.SaveChangesCallCount.Should().Be(1);
         asset.Status.Should().Be(AssetStatus.Assigned);
+
+        // Regression: the handler must persist the EmployeeId from the command
+        // (bug #1). The previous implementation passed asset.Id to AssignTo,
+        // and the parameter was silently ignored by the entity, so this
+        // assertion would have caught it. Asset.AssignTo now also records
+        // AssignedToEmployeeId on the entity itself, so we check both.
+        var savedAssignment = _uow.AssetAssignments.All.Single();
+        savedAssignment.EmployeeId.Should().Be(command.EmployeeId);
+        asset.AssignedToEmployeeId.Should().Be(command.EmployeeId);
     }
 
     [Fact]

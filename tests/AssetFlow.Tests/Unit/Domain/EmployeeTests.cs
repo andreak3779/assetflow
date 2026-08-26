@@ -27,7 +27,7 @@ public class EmployeeTests
 
         // Assert
         employee.Should().NotBeNull();
-        employee.EmployeeID.Should().NotBeEmpty();
+        employee.Id.Should().NotBeEmpty();
         employee.EmployeeNumber.Value.Should().Be("EMP-00001");
         employee.FirstName.Should().Be("John");
         employee.LastName.Should().Be("Doe");
@@ -43,7 +43,7 @@ public class EmployeeTests
         var employee2 = CreateEmployee("Bob", "Brown", "bob.brown@example.com");
 
         // Assert
-        employee1.EmployeeID.Should().NotBe(employee2.EmployeeID);
+        employee1.Id.Should().NotBe(employee2.Id);
     }
 
     [Fact]
@@ -72,7 +72,7 @@ public class EmployeeTests
     {
         // Arrange
         var employee = CreateEmployee("Mike", "Davis", "mike.davis@example.com");
-        var originalId = employee.EmployeeID;
+        var originalId = employee.Id;
         var originalFirstName = employee.FirstName;
         var originalLastName = employee.LastName;
         var originalEmail = employee.Email;
@@ -82,7 +82,7 @@ public class EmployeeTests
         employee.Deactivate();
 
         // Assert
-        employee.EmployeeID.Should().Be(originalId);
+        employee.Id.Should().Be(originalId);
         employee.FirstName.Should().Be(originalFirstName);
         employee.LastName.Should().Be(originalLastName);
         employee.Email.Should().Be(originalEmail);

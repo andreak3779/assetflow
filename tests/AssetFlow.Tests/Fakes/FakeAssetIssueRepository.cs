@@ -31,7 +31,36 @@ public class FakeAssetIssueRepository : IAssetIssueRepository
         return Task.FromResult<IReadOnlyList<AssetIssue>>(q.ToList());
     }
 
-    public Task<int> GetOpenCountAsync(CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<AssetIssue>> GetFilteredPagedAsync(
+        AssetIssueStatus? status,
+        Guid? assetId,
+        int pageNumber,
+        int pageSize,
+        CancellationToken cancellationToken = default)
+    {
+        var q = _store.AsEnumerable();
+        if (status.HasValue) q = q.Where(i => i.Status == status.Value);
+        if (assetId.HasValue) q = q.Where(i => i.AssetId == assetId.Value);
+        var items = q
+            .OrderByDescending(i => i.ReportedAt)
+            .Skip((pageNumber - 1) * pageSize)
+            .Take(pageSize)
+            .ToList();
+        return Task.FromResult<IReadOnlyList<AssetIssue>>(items);
+    }
+
+    public Task<int> GetFilteredCountAsync(
+        AssetIssueStatus? status,
+        Guid? assetId,
+        CancellationToken cancellationToken = default)
+    {
+        var q = _store.AsEnumerable();
+        if (status.HasValue) q = q.Where(i => i.Status == status.Value);
+        if (assetId.HasValue) q = q.Where(i => i.AssetId == assetId.Value);
+        return Task.FromResult(q.Count());
+    }
+
+    public Task<int> GetActiveCountAsync(CancellationToken cancellationToken = default)
         => Task.FromResult(_store.Count(i =>
             i.Status != AssetIssueStatus.Closed &&
             i.Status != AssetIssueStatus.Resolved));

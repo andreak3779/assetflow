@@ -5,7 +5,6 @@ public enum AssetStatus
     Available,
     Assigned,
     UnderMaintenance,
-    Return,
     Retired,
     Disposed
 }

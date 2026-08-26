@@ -61,22 +61,6 @@ public class FakeUnitOfWorkTests
     }
 
     [Fact]
-    public async Task Assets_GetPagedAsync_ShouldRespectPageNumberAndSize()
-    {
-        var uow = new FakeUnitOfWork();
-        for (var i = 0; i < 25; i++)
-            await uow.Assets.AddAsync(new AssetBuilder().WithTag($"AST-{i:00000}").Build());
-
-        var page1 = await uow.Assets.GetPagedAsync(1, 10);
-        var page2 = await uow.Assets.GetPagedAsync(2, 10);
-        var page3 = await uow.Assets.GetPagedAsync(3, 10);
-
-        page1.Should().HaveCount(10);
-        page2.Should().HaveCount(10);
-        page3.Should().HaveCount(5);
-    }
-
-    [Fact]
     public async Task AssetAssignments_GetActiveByAssetIdAsync_ShouldReturnOnlyActive()
     {
         var uow = new FakeUnitOfWork();

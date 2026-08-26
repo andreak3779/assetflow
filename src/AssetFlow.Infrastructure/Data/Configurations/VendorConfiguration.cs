@@ -8,7 +8,9 @@ public class VendorConfiguration : IEntityTypeConfiguration<Vendor>
 {
     public void Configure(EntityTypeBuilder<Vendor> builder)
     {
-        builder.ToTable("Vendors");
+        // Lookup table — /id partition key.
+        builder.ToContainer("Vendors");
+        builder.HasPartitionKey(v => v.Id);
         builder.HasKey(v => v.Id);
 
         builder.Property(v => v.Name).HasMaxLength(200).IsRequired();

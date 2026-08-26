@@ -57,7 +57,7 @@ public class EfRepositoryTests : IClassFixture<DbContextFixture>
             var employee = Employee.Create("Jane", "Doe", "jane@example.com", AssetFlow.Domain.ValueObjects.EmployeeNumber.Create("EMP-90001"));
             ctx.Employees.Add(employee);
             await ctx.SaveChangesAsync();
-            employeeId = employee.EmployeeID;
+            employeeId = employee.Id;
         }
 
         // Act: use the real AssignAssetHandler against the EF-backed IUnitOfWork
@@ -176,7 +176,7 @@ public class EfRepositoryTests : IClassFixture<DbContextFixture>
             summary.TotalAssets.Should().Be(2);
             summary.AvailableAssets.Should().Be(1);
             summary.AssignedAssets.Should().Be(1);
-            summary.OpenIssues.Should().Be(1);
+            summary.ActiveIssues.Should().Be(1);
             summary.ActiveAssignments.Should().Be(0);
         }
         finally

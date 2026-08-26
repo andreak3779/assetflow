@@ -41,6 +41,51 @@ public class AssetTests
         act.Should().Throw<AssetNotAvailableException>();
     }
 
+    // --- AssignTo: parameter is load-bearing (bug #1 stronger fix) ---
+
+    [Fact]
+    public void AssignTo_WhenAvailable_ShouldRecordEmployeeIdOnAsset()
+    {
+        var asset = CreateAvailableAsset();
+        var employeeId = Guid.NewGuid();
+        asset.AssignTo(employeeId);
+        asset.AssignedToEmployeeId.Should().Be(employeeId);
+    }
+
+    [Fact]
+    public void AssignTo_WithEmptyEmployeeId_ShouldThrowArgumentException()
+    {
+        var asset = CreateAvailableAsset();
+        var act = () => asset.AssignTo(Guid.Empty);
+        act.Should().Throw<ArgumentException>().WithMessage("*EmployeeId*");
+    }
+
+    [Fact]
+    public void Return_WhenAssigned_ShouldClearEmployeeId()
+    {
+        var asset = CreateAvailableAsset();
+        var employeeId = Guid.NewGuid();
+        asset.AssignTo(employeeId);
+        asset.Return();
+        asset.AssignedToEmployeeId.Should().BeNull();
+    }
+
+    // --- SendToMaintenance: cannot bypass active assignment (bug #2) ---
+
+    [Fact]
+    public void SendToMaintenance_WhenAssigned_ShouldThrowAssetNotAvailableException()
+    {
+        // The one-active-assignment rule: you must close the active assignment
+        // (via ReturnAssetHandler) before an asset can be sent to maintenance.
+        // The previous code allowed this transition, which would have left the
+        // asset UnderMaintenance while an AssetAssignment row still had
+        // ReturnedAt == null.
+        var asset = CreateAvailableAsset();
+        asset.AssignTo(Guid.NewGuid());
+        var act = () => asset.SendToMaintenance();
+        act.Should().Throw<AssetNotAvailableException>();
+    }
+
     // --- Return ---
 
     [Fact]

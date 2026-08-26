@@ -12,7 +12,7 @@ public class EmployeeRepository : IEmployeeRepository
     public EmployeeRepository(AssetFlowDbContext db) => _db = db;
 
     public async Task<Employee?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
-        => await _db.Employees.FirstOrDefaultAsync(e => e.EmployeeID == id, cancellationToken);
+        => await _db.Employees.FirstOrDefaultAsync(e => e.Id == id, cancellationToken);
 
     public async Task<IReadOnlyList<Employee>> GetAllAsync(CancellationToken cancellationToken = default)
         => await _db.Employees.OrderBy(e => e.LastName).ThenBy(e => e.FirstName).ToListAsync(cancellationToken);

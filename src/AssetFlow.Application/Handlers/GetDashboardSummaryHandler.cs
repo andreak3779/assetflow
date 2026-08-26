@@ -22,7 +22,9 @@ public class GetDashboardSummaryHandler : IRequestHandler<GetDashboardSummaryQue
         GetDashboardSummaryQuery request, CancellationToken cancellationToken)
     {
         var byStatus = await _uow.Assets.GetCountByStatusAsync(cancellationToken);
-        var openIssues = await _uow.AssetIssues.GetOpenCountAsync(cancellationToken);
+        // "Active" issues = Open OR InProgress. Resolved and Closed are excluded.
+        // Renamed from GetOpenCountAsync (bug #5) to reflect the actual filter.
+        var activeIssues = await _uow.AssetIssues.GetActiveCountAsync(cancellationToken);
         var activeAssignments = await _uow.AssetAssignments.GetActiveCountAsync(cancellationToken);
 
         return new DashboardSummaryDto(
@@ -30,7 +32,7 @@ public class GetDashboardSummaryHandler : IRequestHandler<GetDashboardSummaryQue
             AvailableAssets: byStatus.GetValueOrDefault(Domain.Enums.AssetStatus.Available),
             AssignedAssets: byStatus.GetValueOrDefault(Domain.Enums.AssetStatus.Assigned),
             UnderMaintenanceAssets: byStatus.GetValueOrDefault(Domain.Enums.AssetStatus.UnderMaintenance),
-            OpenIssues: openIssues,
+            ActiveIssues: activeIssues,
             ActiveAssignments: activeAssignments);
     }
 }

@@ -1,5 +1,4 @@
 using AssetFlow.Domain.Entities;
-using AssetFlow.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -9,7 +8,11 @@ public class AssetIssueConfiguration : IEntityTypeConfiguration<AssetIssue>
 {
     public void Configure(EntityTypeBuilder<AssetIssue> builder)
     {
-        builder.ToTable("AssetIssues");
+        // Partitioned by /assetId: every read of an issue is in the context of an asset
+        // (asset detail page). The dashboard's "all open issues" query (P0.0.7) will
+        // fan out across partitions, but that's the only such query.
+        builder.ToContainer("AssetIssues");
+        builder.HasPartitionKey(i => i.AssetId);
         builder.HasKey(i => i.Id);
 
         builder.Property(i => i.ReportedBy).HasMaxLength(128).IsRequired();
@@ -24,10 +27,6 @@ public class AssetIssueConfiguration : IEntityTypeConfiguration<AssetIssue>
 
         builder.HasOne<Asset>()
             .WithMany()
-            .HasForeignKey(i => i.AssetId)
-            .OnDelete(DeleteBehavior.Restrict);
-
-        builder.HasIndex(i => new { i.AssetId, i.Status })
-            .HasDatabaseName("IX_AssetIssues_AssetId_Status");
+            .HasForeignKey(i => i.AssetId);
     }
 }

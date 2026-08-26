@@ -22,19 +22,6 @@ public class AssetRepository : IAssetRepository
     public async Task<Asset?> GetByTagAsync(AssetTag tag, CancellationToken cancellationToken = default)
         => await _db.Assets.FirstOrDefaultAsync(a => a.Tag.Value == tag.Value, cancellationToken);
 
-    public async Task<IReadOnlyList<Asset>> GetPagedAsync(
-        int pageNumber,
-        int pageSize,
-        CancellationToken cancellationToken = default)
-    {
-        var items = await _db.Assets
-            .OrderBy(a => a.Tag.Value)
-            .Skip((pageNumber - 1) * pageSize)
-            .Take(pageSize)
-            .ToListAsync(cancellationToken);
-        return items;
-    }
-
     public async Task<IReadOnlyList<Asset>> GetFilteredPagedAsync(
         AssetStatus? status,
         Guid? categoryId,

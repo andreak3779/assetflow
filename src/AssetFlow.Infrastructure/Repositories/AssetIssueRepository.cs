@@ -40,7 +40,39 @@ public class AssetIssueRepository : IAssetIssueRepository
         return await q.OrderByDescending(i => i.ReportedAt).ToListAsync(cancellationToken);
     }
 
-    public Task<int> GetOpenCountAsync(CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<AssetIssue>> GetFilteredPagedAsync(
+        AssetIssueStatus? status,
+        Guid? assetId,
+        int pageNumber,
+        int pageSize,
+        CancellationToken cancellationToken = default)
+    {
+        // The Cosmos EF provider translates this Where + OrderBy + Skip + Take
+        // combination into a single SQL-like query with offset/limit. The
+        // handler used to load every matching row into memory before paging
+        // (bug #6); the filter and the paging now both happen in the store.
+        var q = _db.AssetIssues.AsQueryable();
+        if (status.HasValue) q = q.Where(i => i.Status == status.Value);
+        if (assetId.HasValue) q = q.Where(i => i.AssetId == assetId.Value);
+        return await q
+            .OrderByDescending(i => i.ReportedAt)
+            .Skip((pageNumber - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+    }
+
+    public Task<int> GetFilteredCountAsync(
+        AssetIssueStatus? status,
+        Guid? assetId,
+        CancellationToken cancellationToken = default)
+    {
+        var q = _db.AssetIssues.AsQueryable();
+        if (status.HasValue) q = q.Where(i => i.Status == status.Value);
+        if (assetId.HasValue) q = q.Where(i => i.AssetId == assetId.Value);
+        return q.CountAsync(cancellationToken);
+    }
+
+    public Task<int> GetActiveCountAsync(CancellationToken cancellationToken = default)
         => _db.AssetIssues.CountAsync(
             i => i.Status != AssetIssueStatus.Closed
               && i.Status != AssetIssueStatus.Resolved,

@@ -15,18 +15,6 @@ public class FakeAssetRepository : IAssetRepository
     public Task<Asset?> GetByTagAsync(AssetTag tag, CancellationToken cancellationToken = default)
         => Task.FromResult(_store.FirstOrDefault(a => a.Tag.Value == tag.Value));
 
-    public Task<IReadOnlyList<Asset>> GetPagedAsync(
-        int pageNumber,
-        int pageSize,
-        CancellationToken cancellationToken = default)
-    {
-        var items = _store
-            .Skip((pageNumber - 1) * pageSize)
-            .Take(pageSize)
-            .ToList();
-        return Task.FromResult<IReadOnlyList<Asset>>(items);
-    }
-
     public Task<bool> TagExistsAsync(AssetTag tag, CancellationToken cancellationToken = default)
         => Task.FromResult(_store.Any(a => a.Tag.Value == tag.Value));
 

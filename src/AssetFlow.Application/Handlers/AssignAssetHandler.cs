@@ -33,8 +33,12 @@ public class AssignAssetHandler : IRequestHandler<AssignAssetCommand, Guid>
         if (existingAssignment is not null)
             throw new AssetAlreadyAssignedException(asset.Id);
 
-        // Domain transition — throws AssetNotAvailableException for non-Available states.
-        asset.AssignTo(asset.Id);
+        // Domain transition — throws AssetNotAvailableException for non-Available states,
+        // AssetAlreadyAssignedException for re-assignment without an intervening return.
+        // AssignTo also records the EmployeeId on the asset (AssignedToEmployeeId),
+        // so the state machine now has a real contract: this is the only place that
+        // can move an asset from Available to Assigned.
+        asset.AssignTo(request.EmployeeId);
 
         var assignment = AssetAssignment.Create(
             asset.Id,

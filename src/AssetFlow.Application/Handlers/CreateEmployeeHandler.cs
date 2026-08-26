@@ -28,6 +28,6 @@ public class CreateEmployeeHandler : IRequestHandler<CreateEmployeeCommand, Guid
         await _uow.Employees.AddAsync(employee, cancellationToken);
         await _uow.SaveChangesAsync(cancellationToken);
 
-        return employee.EmployeeID;
+        return employee.Id;
     }
 }

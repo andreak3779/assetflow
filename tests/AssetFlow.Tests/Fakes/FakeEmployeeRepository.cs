@@ -8,7 +8,7 @@ public class FakeEmployeeRepository : IEmployeeRepository
     private readonly List<Employee> _store = new();
 
     public Task<Employee?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
-        => Task.FromResult(_store.FirstOrDefault(e => e.EmployeeID == id));
+        => Task.FromResult(_store.FirstOrDefault(e => e.Id == id));
 
     public Task<IReadOnlyList<Employee>> GetAllAsync(CancellationToken cancellationToken = default)
         => Task.FromResult<IReadOnlyList<Employee>>(_store.ToList());

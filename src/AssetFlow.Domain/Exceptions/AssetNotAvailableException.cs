@@ -2,7 +2,7 @@ using System;
 
 namespace AssetFlow.Domain.Exceptions;
 
-public class AssetNotAvailableException : Exception
+public class AssetNotAvailableException : DomainException
 {
     public AssetNotAvailableException()
         : base("Asset is not available")
@@ -16,5 +16,5 @@ public class AssetNotAvailableException : Exception
         : base(message)
     {
     }
-    
+
 }

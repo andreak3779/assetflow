@@ -41,6 +41,11 @@ public class ReturnAssetHandlerTests
         assignment.ReturnedAt.Should().NotBeNull();
         asset.Status.Should().Be(AssetStatus.Available);
         _uow.SaveChangesCallCount.Should().Be(1);
+
+        // Regression for bug #1 stronger fix: returning the asset must also
+        // clear AssignedToEmployeeId on the entity so the state machine is
+        // internally consistent.
+        asset.AssignedToEmployeeId.Should().BeNull();
     }
 
     [Fact]
@@ -70,11 +75,17 @@ public class ReturnAssetHandlerTests
     }
 
     [Fact]
-    public async Task Handle_WhenAssignmentAlreadyReturned_ShouldThrowAssetNotAvailableExceptionAndNotSave()
+    public async Task Handle_WhenAssignmentAlreadyClosed_ShouldThrowAssetNotAvailableExceptionAndNotSave()
     {
-        // Asset is still Assigned in domain (since AssetAssignment.Return just marks the assignment
-        // closed, not the asset), but the active assignment is gone — handler should treat this
-        // as "no active assignment" and throw AssetNotAvailableException, not save anything.
+        // Asset is still Assigned in domain (since AssetAssignment.Return only
+        // marks the assignment closed, not the asset), but the only assignment
+        // is already closed. The handler queries for an *active* assignment and
+        // bails when none is found — it does not call AssetAssignment.Return on
+        // the closed row, so we never reach the AssignmentAlreadyReturnedException
+        // path here. The exception type at the handler boundary is
+        // AssetNotAvailableException ("no active assignment to close").
+        // The AssignmentAlreadyReturnedException itself is covered by the
+        // AssetAssignmentTests domain test.
         var asset = new AssetBuilder().BuildAssigned();
         await _uow.Assets.AddAsync(asset);
 

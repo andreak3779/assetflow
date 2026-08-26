@@ -30,5 +30,12 @@ public record DashboardSummaryDto(
     int AvailableAssets,
     int AssignedAssets,
     int UnderMaintenanceAssets,
-    int OpenIssues,
+    /// <summary>
+    /// Count of issues that are still being worked on: <c>Open</c> or
+    /// <c>InProgress</c>. Resolved and closed issues are excluded. The
+    /// "Active" name matches the lifecycle stage, not the <c>Open</c> enum
+    /// value (bug #5: previously called <c>OpenIssues</c>, which was
+    /// misleading because it counted InProgress too).
+    /// </summary>
+    int ActiveIssues,
     int ActiveAssignments);

@@ -26,11 +26,6 @@ public class AssetAssignmentRepository : IAssetAssignmentRepository
             .OrderByDescending(a => a.AssignedAt)
             .ToListAsync(cancellationToken);
 
-    public async Task<AssetAssignment?> GetActiveByEmployeeIdAsync(
-        Guid employeeId, CancellationToken cancellationToken = default)
-        => await _db.AssetAssignments
-            .FirstOrDefaultAsync(a => a.EmployeeId == employeeId && a.ReturnedAt == null, cancellationToken);
-
     public Task<int> GetActiveCountAsync(CancellationToken cancellationToken = default)
         => _db.AssetAssignments.CountAsync(a => a.ReturnedAt == null, cancellationToken);
 
