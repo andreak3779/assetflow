@@ -62,9 +62,9 @@ public class EfRepositoryTests : IClassFixture<CosmosDbContextFixture>
 
         // Act — use the real handler against the real UnitOfWork.
         var uow = CreateUnitOfWork();
-        var handler = new AssignAssetHandler(uow, new FakeDateTimeProvider());
+        var handler = new AssignAssetHandler(uow, new FakeDateTimeProvider(), new FakeUserContext());
         var assignmentId = await handler.Handle(
-            new AssignAssetCommand(assetId, employeeId, "user-1"),
+            new AssignAssetCommand(assetId, employeeId),
             default);
 
         // Assert — the assignment row exists in the database.
@@ -135,7 +135,7 @@ public class EfRepositoryTests : IClassFixture<CosmosDbContextFixture>
             "AST-90003", "TagExists Laptop", categoryId,
             VendorId: null, SerialNumber: null, Model: null,
             PurchaseDate: null, WarrantyExpiresAt: null, Notes: null);
-        var command = new CreateAssetCommand(dto, "user-1");
+        var command = new CreateAssetCommand(dto);
         var newId = await handler.Handle(command, default);
         newId.Should().NotBeEmpty();
 

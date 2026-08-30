@@ -16,7 +16,7 @@ public class AssignAssetValidator : AbstractValidator<AssignAssetCommand>
         RuleFor(c => c.EmployeeId)
             .NotEqual(Guid.Empty).WithMessage("EmployeeId is required.");
 
-        RuleFor(c => c.AssignedByUserId)
-            .NotEmpty().WithMessage("AssignedByUserId is required.");
+        // P1.5: AssignedByUserId removed — resolved by the handler from
+        // IUserContext after [Authorize] has populated the principal.
     }
 }

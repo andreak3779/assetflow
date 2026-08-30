@@ -4,11 +4,9 @@ namespace AssetFlow.Application.Commands;
 
 /// <summary>
 /// Command to return a previously-assigned asset back to inventory.
-/// Looks up the active assignment for the asset, closes it, and flips
-/// the asset status back to <c>Available</c>.
+///
+/// P1.5: the operator's user id is no longer on the command — handlers
+/// resolve it from <c>IUserContext</c>. The <c>[Authorize]</c> attribute
+/// on the controller guarantees an authenticated principal.
 /// </summary>
-/// <param name="AssetId">The asset being returned.</param>
-/// <param name="ReturnedByUserId">Identity user id of the operator performing the return.</param>
-public record ReturnAssetCommand(
-    Guid AssetId,
-    string ReturnedByUserId) : IRequest<Guid>;
+public record ReturnAssetCommand(Guid AssetId) : IRequest<Guid>;

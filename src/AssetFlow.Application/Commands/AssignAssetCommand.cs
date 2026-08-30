@@ -1,14 +1,14 @@
-using AssetFlow.Domain.Interfaces;
+using MediatR;
 
 namespace AssetFlow.Application.Commands;
 
 /// <summary>
 /// Command to assign an available asset to an employee.
+///
+/// P1.5: the operator's user id is no longer on the command — handlers
+/// resolve it from <c>IUserContext</c>. The <c>[Authorize]</c> attribute
+/// on the controller guarantees an authenticated principal.
 /// </summary>
-/// <param name="AssetId">The asset to assign.</param>
-/// <param name="EmployeeId">The employee receiving the asset.</param>
-/// <param name="AssignedByUserId">Identity user id of the operator performing the assignment.</param>
 public record AssignAssetCommand(
     Guid AssetId,
-    Guid EmployeeId,
-    string AssignedByUserId) : MediatR.IRequest<Guid>;
+    Guid EmployeeId) : MediatR.IRequest<Guid>;

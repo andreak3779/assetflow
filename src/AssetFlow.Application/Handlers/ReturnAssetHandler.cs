@@ -10,16 +10,22 @@ namespace AssetFlow.Application.Handlers;
 /// <summary>
 /// Returns a previously-assigned asset to inventory. Closes the active
 /// assignment record and flips the asset status back to <c>Available</c>.
+///
+/// P1.5: the operator's user id is now resolved from <see cref="IUserContext"/>
+/// rather than the command body. The controller's <c>[Authorize]</c>
+/// attribute guarantees an authenticated principal before this runs.
 /// </summary>
 public class ReturnAssetHandler : IRequestHandler<ReturnAssetCommand, Guid>
 {
     private readonly IUnitOfWork _uow;
     private readonly IDateTimeProvider _clock;
+    private readonly IUserContext _userContext;
 
-    public ReturnAssetHandler(IUnitOfWork uow, IDateTimeProvider clock)
+    public ReturnAssetHandler(IUnitOfWork uow, IDateTimeProvider clock, IUserContext userContext)
     {
         _uow = uow;
         _clock = clock;
+        _userContext = userContext;
     }
 
     public async Task<Guid> Handle(ReturnAssetCommand request, CancellationToken cancellationToken)
@@ -33,7 +39,7 @@ public class ReturnAssetHandler : IRequestHandler<ReturnAssetCommand, Guid>
                 $"No active assignment found for asset {request.AssetId}.");
 
         // Domain transitions — throws if invalid (e.g. asset not Assigned).
-        activeAssignment.Return(request.ReturnedByUserId, _clock);
+        activeAssignment.Return(_userContext.RequireUserId(), _clock);
         asset.Return();
 
         _uow.AssetAssignments.Update(activeAssignment);

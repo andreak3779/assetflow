@@ -24,7 +24,7 @@ public class CreateAssetValidatorTests
     [Fact]
     public void Validate_WithValidCommand_ShouldPass()
     {
-        var cmd = new CreateAssetCommand(ValidDto(), "user-1");
+        var cmd = new CreateAssetCommand(ValidDto());
         var result = _validator.TestValidate(cmd);
         result.IsValid.Should().BeTrue();
     }
@@ -35,7 +35,7 @@ public class CreateAssetValidatorTests
     public void Validate_WithEmptyOrWhitespaceName_ShouldFailWithMessage(string name)
     {
         var dto = ValidDto() with { Name = name };
-        var cmd = new CreateAssetCommand(dto, "user-1");
+        var cmd = new CreateAssetCommand(dto);
         var result = _validator.TestValidate(cmd);
         result.ShouldHaveValidationErrorFor(c => c.Dto.Name);
     }
@@ -48,7 +48,7 @@ public class CreateAssetValidatorTests
     public void Validate_WithInvalidTagFormat_ShouldFailWithMessage(string tag)
     {
         var dto = ValidDto() with { Tag = tag };
-        var cmd = new CreateAssetCommand(dto, "user-1");
+        var cmd = new CreateAssetCommand(dto);
         var result = _validator.TestValidate(cmd);
         result.ShouldHaveValidationErrorFor(c => c.Dto.Tag);
     }
@@ -57,16 +57,8 @@ public class CreateAssetValidatorTests
     public void Validate_WithEmptyCategoryId_ShouldFail()
     {
         var dto = ValidDto() with { CategoryId = Guid.Empty };
-        var cmd = new CreateAssetCommand(dto, "user-1");
+        var cmd = new CreateAssetCommand(dto);
         var result = _validator.TestValidate(cmd);
         result.ShouldHaveValidationErrorFor(c => c.Dto.CategoryId);
-    }
-
-    [Fact]
-    public void Validate_WithEmptyCreatedByUserId_ShouldFail()
-    {
-        var cmd = new CreateAssetCommand(ValidDto(), " ");
-        var result = _validator.TestValidate(cmd);
-        result.ShouldHaveValidationErrorFor(c => c.CreatedByUserId);
     }
 }

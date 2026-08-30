@@ -52,6 +52,12 @@ public static class IdentityServiceExtensions
         // P1.4: shared token-issuer service used by Login + Refresh handlers.
         services.AddScoped<IAuthTokenIssuer, AuthTokenIssuer>();
 
+        // P1.5: IHttpContextAccessor is the bridge from a request handler
+        // back to the HttpContext. Required by CurrentUserService to read
+        // claims populated by the JWT bearer middleware.
+        services.AddHttpContextAccessor();
+        services.AddScoped<IUserContext, CurrentUserService>();
+
         return services;
     }
 

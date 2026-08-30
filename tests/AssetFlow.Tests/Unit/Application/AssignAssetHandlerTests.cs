@@ -13,14 +13,19 @@ namespace AssetFlow.Tests.Unit.Application;
 /// TDD specs for <see cref="AssignAssetHandler"/>.
 /// Pattern: write the tests first, watch them fail (RED), then implement the handler (GREEN).
 /// Every failure-path test asserts <c>SaveChangesCallCount == 0</c> — no accidental saves.
+///
+/// P1.5: handler now resolves the operator user id from
+/// <see cref="FakeUserContext"/> (defaulting to <c>"user-1"</c>, Admin)
+/// rather than the command body.
 /// </summary>
 public class AssignAssetHandlerTests
 {
     private readonly FakeUnitOfWork _uow = new();
     private readonly FakeDateTimeProvider _clock = new();
+    private readonly FakeUserContext _user = new();
 
     private IRequestHandler<AssignAssetCommand, Guid> CreateHandler() =>
-        new AssignAssetHandler(_uow, _clock);
+        new AssignAssetHandler(_uow, _clock, _user);
 
     [Fact]
     public async Task Handle_WhenAssetIsAvailable_ShouldCreateAssignmentAndSaveChanges()
@@ -29,7 +34,7 @@ public class AssignAssetHandlerTests
         var asset = new AssetBuilder().Build();
         await _uow.Assets.AddAsync(asset);
 
-        var command = new AssignAssetCommand(asset.Id, Guid.NewGuid(), "admin-user");
+        var command = new AssignAssetCommand(asset.Id, Guid.NewGuid());
 
         // Act
         var assignmentId = await CreateHandler().Handle(command, default);
@@ -48,12 +53,15 @@ public class AssignAssetHandlerTests
         var savedAssignment = _uow.AssetAssignments.All.Single();
         savedAssignment.EmployeeId.Should().Be(command.EmployeeId);
         asset.AssignedToEmployeeId.Should().Be(command.EmployeeId);
+
+        // P1.5: the operator user id comes from IUserContext, not the command.
+        savedAssignment.AssignedByUserId.Should().Be(FakeUserContext.DefaultUserId);
     }
 
     [Fact]
     public async Task Handle_WhenAssetNotFound_ShouldThrowKeyNotFoundExceptionAndNotSave()
     {
-        var command = new AssignAssetCommand(Guid.NewGuid(), Guid.NewGuid(), "user");
+        var command = new AssignAssetCommand(Guid.NewGuid(), Guid.NewGuid());
 
         var act = async () => await CreateHandler().Handle(command, default);
 
@@ -72,7 +80,7 @@ public class AssignAssetHandlerTests
         var existing = new AssetAssignmentBuilder().ForAsset(asset.Id).Build();
         await _uow.AssetAssignments.AddAsync(existing);
 
-        var command = new AssignAssetCommand(asset.Id, Guid.NewGuid(), "user");
+        var command = new AssignAssetCommand(asset.Id, Guid.NewGuid());
 
         var act = async () => await CreateHandler().Handle(command, default);
 
@@ -87,11 +95,29 @@ public class AssignAssetHandlerTests
         asset.SendToMaintenance();
         await _uow.Assets.AddAsync(asset);
 
-        var command = new AssignAssetCommand(asset.Id, Guid.NewGuid(), "user");
+        var command = new AssignAssetCommand(asset.Id, Guid.NewGuid());
 
         var act = async () => await CreateHandler().Handle(command, default);
 
         await act.Should().ThrowAsync<AssetNotAvailableException>();
+        _uow.SaveChangesCallCount.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Handle_WhenAnonymous_ShouldThrowUnauthorizedAccessExceptionAndNotSave()
+    {
+        // P1.5 hard requirement: handlers that stamp an entity with the
+        // operator's user id must run after [Authorize] populated the
+        // principal. FakeUserContext with no user id simulates the bug
+        // shape (e.g. an [Authorize] attribute accidentally removed).
+        _user.UserId = null;
+        var asset = new AssetBuilder().Build();
+        await _uow.Assets.AddAsync(asset);
+        var command = new AssignAssetCommand(asset.Id, Guid.NewGuid());
+
+        var act = async () => await CreateHandler().Handle(command, default);
+
+        await act.Should().ThrowAsync<UnauthorizedAccessException>();
         _uow.SaveChangesCallCount.Should().Be(0);
     }
 }

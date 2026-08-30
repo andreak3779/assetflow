@@ -2,7 +2,9 @@ using AssetFlow.Application.Commands;
 using AssetFlow.Application.Dtos;
 using AssetFlow.Application.Queries;
 using AssetFlow.Domain.Enums;
+using AssetFlow.Infrastructure.Identity;
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace AssetFlow.API.Controllers;
@@ -12,12 +14,14 @@ namespace AssetFlow.API.Controllers;
 /// to a MediatR handler; the global exception middleware maps domain
 /// exceptions to the right HTTP status (see <c>ExceptionMiddleware</c>).
 ///
-/// P0 ships without auth. P1 will add <c>[Authorize]</c> attributes and
-/// the <c>AssignedByUserId</c> / <c>CreatedByUserId</c> parameters will
-/// be derived from the JWT instead of being passed in by the client.
+/// P1.6: writes require <c>ManagerOrAbove</c> (or <c>AdminOnly</c> for
+/// create/update); reads require any authenticated user. The operator's
+/// user id is resolved by handlers from <c>IUserContext</c> — it's no
+/// longer on the public request shape.
 /// </summary>
 [ApiController]
 [Route("api/assets")]
+[Authorize] // default: any signed-in user (overridden per-action where needed)
 public class AssetsController : ControllerBase
 {
     private readonly ISender _sender;
@@ -27,6 +31,7 @@ public class AssetsController : ControllerBase
     /// <summary>List assets, paged, optionally filtered by status and category.</summary>
     [HttpGet]
     [ProducesResponseType(typeof(PagedResultDto<AssetDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<PagedResultDto<AssetDto>>> List(
         [FromQuery] AssetStatus? status,
         [FromQuery] Guid? categoryId,
@@ -38,6 +43,7 @@ public class AssetsController : ControllerBase
     /// <summary>Get a single asset by id. 404 if missing.</summary>
     [HttpGet("{id:guid}", Name = "GetAssetById")]
     [ProducesResponseType(typeof(AssetDetailDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<AssetDetailDto>> GetById(Guid id, CancellationToken ct)
     {
@@ -46,10 +52,13 @@ public class AssetsController : ControllerBase
         return Ok(dto);
     }
 
-    /// <summary>Create a new asset. 201 with Location header.</summary>
+    /// <summary>Create a new asset. 201 with Location header. Admin only.</summary>
     [HttpPost]
+    [Authorize(Policy = AuthorizationPolicies.AdminOnly)]
     [ProducesResponseType(typeof(AssetDetailDto), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<AssetDetailDto>> Create(
         [FromBody] CreateAssetCommand command,
@@ -62,10 +71,13 @@ public class AssetsController : ControllerBase
         return CreatedAtRoute("GetAssetById", new { id }, dto);
     }
 
-    /// <summary>Update descriptive fields on an existing asset. Status transitions go through the dedicated endpoints.</summary>
+    /// <summary>Update descriptive fields on an existing asset. Status transitions go through the dedicated endpoints. Admin only.</summary>
     [HttpPut("{id:guid}")]
+    [Authorize(Policy = AuthorizationPolicies.AdminOnly)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Update(
         Guid id,
@@ -83,9 +95,12 @@ public class AssetsController : ControllerBase
         return NoContent();
     }
 
-    /// <summary>Assign an asset to an employee. Returns the new assignment id.</summary>
+    /// <summary>Assign an asset to an employee. Returns the new assignment id. Manager or above.</summary>
     [HttpPost("{id:guid}/assign")]
+    [Authorize(Policy = AuthorizationPolicies.ManagerOrAbove)]
     [ProducesResponseType(typeof(AssignAssetResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<AssignAssetResponse>> Assign(
@@ -93,32 +108,34 @@ public class AssetsController : ControllerBase
         [FromBody] AssignAssetRequest body,
         CancellationToken ct)
     {
-        // P0: the operator's user id is passed in the body. P1 will derive
-        // it from the JWT and remove this parameter from the public surface.
-        var command = new AssignAssetCommand(id, body.EmployeeId, body.AssignedByUserId);
+        var command = new AssignAssetCommand(id, body.EmployeeId);
         var assignmentId = await _sender.Send(command, ct);
         return Ok(new AssignAssetResponse(assignmentId));
     }
 
-    /// <summary>Return a previously-assigned asset. Closes the active assignment.</summary>
+    /// <summary>Return a previously-assigned asset. Closes the active assignment. Manager or above.</summary>
     [HttpPost("{id:guid}/return")]
+    [Authorize(Policy = AuthorizationPolicies.ManagerOrAbove)]
     [ProducesResponseType(typeof(ReturnAssetResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<ReturnAssetResponse>> Return(
         Guid id,
-        [FromBody] ReturnAssetRequest body,
         CancellationToken ct)
     {
-        var command = new ReturnAssetCommand(id, body.ReturnedByUserId);
+        var command = new ReturnAssetCommand(id);
         var assignmentId = await _sender.Send(command, ct);
         return Ok(new ReturnAssetResponse(assignmentId));
     }
 }
 
-// Request/response envelopes. Kept inside the controller file to avoid
-// polluting the Application layer's DTOs with HTTP-only shapes.
-public record AssignAssetRequest(Guid EmployeeId, string AssignedByUserId);
+/// <summary>Assign-asset request body — just the employee id; operator comes from the JWT.</summary>
+public record AssignAssetRequest(Guid EmployeeId);
+
+/// <summary>Response envelope for an assignment action.</summary>
 public record AssignAssetResponse(Guid AssignmentId);
-public record ReturnAssetRequest(string ReturnedByUserId);
+
+/// <summary>Response envelope for a return action.</summary>
 public record ReturnAssetResponse(Guid AssignmentId);

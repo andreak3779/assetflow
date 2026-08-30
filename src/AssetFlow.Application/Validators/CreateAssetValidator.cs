@@ -24,7 +24,10 @@ public class CreateAssetValidator : AbstractValidator<CreateAssetCommand>
         RuleFor(c => c.Dto.CategoryId)
             .NotEqual(Guid.Empty).WithMessage("CategoryId is required.");
 
-        RuleFor(c => c.CreatedByUserId)
-            .NotEmpty().WithMessage("CreatedByUserId is required.");
+        // P1.5: CreatedByUserId removed from the command — the operator's
+        // user id now comes from IUserContext (resolved by the handler).
+        // The [Authorize] attribute on the controller guarantees an
+        // authenticated principal, so the handler's RequireUserId() will
+        // not throw at request time.
     }
 }

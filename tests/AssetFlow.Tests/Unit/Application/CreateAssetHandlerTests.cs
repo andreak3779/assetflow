@@ -33,7 +33,7 @@ public class CreateAssetHandlerTests
             PurchaseDate: null,
             WarrantyExpiresAt: null,
             Notes: null);
-        var command = new CreateAssetCommand(dto, "user-1");
+        var command = new CreateAssetCommand(dto);
 
         var id = await CreateHandler().Handle(command, default);
 
@@ -64,7 +64,7 @@ public class CreateAssetHandlerTests
             PurchaseDate: null,
             WarrantyExpiresAt: null,
             Notes: null);
-        var command = new CreateAssetCommand(dto, "user-1");
+        var command = new CreateAssetCommand(dto);
 
         var act = async () => await CreateHandler().Handle(command, default);
 
@@ -89,7 +89,7 @@ public class CreateAssetHandlerTests
             PurchaseDate: null,
             WarrantyExpiresAt: null,
             Notes: null);
-        var command = new CreateAssetCommand(dto, "user-1");
+        var command = new CreateAssetCommand(dto);
 
         var act = async () => await CreateHandler().Handle(command, default);
 
@@ -116,7 +116,7 @@ public class CreateAssetHandlerTests
             PurchaseDate: purchaseDate,
             WarrantyExpiresAt: warranty,
             Notes: "Refurb unit");
-        var command = new CreateAssetCommand(dto, "user-1");
+        var command = new CreateAssetCommand(dto);
 
         // Act
         await CreateHandler().Handle(command, default);
@@ -145,7 +145,7 @@ public class CreateAssetHandlerTests
             PurchaseDate: null,
             WarrantyExpiresAt: null,
             Notes: null);
-        var command = new CreateAssetCommand(dto, "user-1");
+        var command = new CreateAssetCommand(dto);
 
         var act = async () => await CreateHandler().Handle(command, default);
 

@@ -12,7 +12,7 @@ public class AssignAssetValidatorTests
     [Fact]
     public void Validate_WithValidCommand_ShouldPass()
     {
-        var cmd = new AssignAssetCommand(Guid.NewGuid(), Guid.NewGuid(), "user-1");
+        var cmd = new AssignAssetCommand(Guid.NewGuid(), Guid.NewGuid());
         var result = _validator.TestValidate(cmd);
         result.IsValid.Should().BeTrue();
     }
@@ -20,7 +20,7 @@ public class AssignAssetValidatorTests
     [Fact]
     public void Validate_WithEmptyAssetId_ShouldFail()
     {
-        var cmd = new AssignAssetCommand(Guid.Empty, Guid.NewGuid(), "user-1");
+        var cmd = new AssignAssetCommand(Guid.Empty, Guid.NewGuid());
         var result = _validator.TestValidate(cmd);
         result.ShouldHaveValidationErrorFor(c => c.AssetId);
     }
@@ -28,16 +28,8 @@ public class AssignAssetValidatorTests
     [Fact]
     public void Validate_WithEmptyEmployeeId_ShouldFail()
     {
-        var cmd = new AssignAssetCommand(Guid.NewGuid(), Guid.Empty, "user-1");
+        var cmd = new AssignAssetCommand(Guid.NewGuid(), Guid.Empty);
         var result = _validator.TestValidate(cmd);
         result.ShouldHaveValidationErrorFor(c => c.EmployeeId);
-    }
-
-    [Fact]
-    public void Validate_WithEmptyUserId_ShouldFail()
-    {
-        var cmd = new AssignAssetCommand(Guid.NewGuid(), Guid.NewGuid(), " ");
-        var result = _validator.TestValidate(cmd);
-        result.ShouldHaveValidationErrorFor(c => c.AssignedByUserId);
     }
 }

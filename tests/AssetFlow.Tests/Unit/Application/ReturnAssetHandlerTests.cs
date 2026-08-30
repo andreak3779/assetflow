@@ -11,14 +11,19 @@ namespace AssetFlow.Tests.Unit.Application;
 
 /// <summary>
 /// TDD specs for <see cref="ReturnAssetHandler"/>.
+///
+/// P1.5: handler resolves the operator user id from
+/// <see cref="FakeUserContext"/> (defaulting to <c>"user-1"</c>, Admin)
+/// rather than the command body.
 /// </summary>
 public class ReturnAssetHandlerTests
 {
     private readonly FakeUnitOfWork _uow = new();
     private readonly FakeDateTimeProvider _clock = new();
+    private readonly FakeUserContext _user = new();
 
     private IRequestHandler<ReturnAssetCommand, Guid> CreateHandler() =>
-        new ReturnAssetHandler(_uow, _clock);
+        new ReturnAssetHandler(_uow, _clock, _user);
 
     [Fact]
     public async Task Handle_WhenActiveAssignmentExists_ShouldCloseAssignmentAndSetAssetAvailable()
@@ -30,14 +35,14 @@ public class ReturnAssetHandlerTests
         var assignment = new AssetAssignmentBuilder().ForAsset(asset.Id).Build();
         await _uow.AssetAssignments.AddAsync(assignment);
 
-        var command = new ReturnAssetCommand(asset.Id, "returning-user");
+        var command = new ReturnAssetCommand(asset.Id);
 
         // Act
         await CreateHandler().Handle(command, default);
 
         // Assert
         assignment.IsActive.Should().BeFalse();
-        assignment.ReturnedByUserId.Should().Be("returning-user");
+        assignment.ReturnedByUserId.Should().Be(FakeUserContext.DefaultUserId);
         assignment.ReturnedAt.Should().NotBeNull();
         asset.Status.Should().Be(AssetStatus.Available);
         _uow.SaveChangesCallCount.Should().Be(1);
@@ -51,7 +56,7 @@ public class ReturnAssetHandlerTests
     [Fact]
     public async Task Handle_WhenAssetNotFound_ShouldThrowKeyNotFoundExceptionAndNotSave()
     {
-        var command = new ReturnAssetCommand(Guid.NewGuid(), "user");
+        var command = new ReturnAssetCommand(Guid.NewGuid());
 
         var act = async () => await CreateHandler().Handle(command, default);
 
@@ -66,7 +71,7 @@ public class ReturnAssetHandlerTests
         var asset = new AssetBuilder().Build();
         await _uow.Assets.AddAsync(asset);
 
-        var command = new ReturnAssetCommand(asset.Id, "user");
+        var command = new ReturnAssetCommand(asset.Id);
 
         var act = async () => await CreateHandler().Handle(command, default);
 
@@ -92,7 +97,7 @@ public class ReturnAssetHandlerTests
         var closed = new AssetAssignmentBuilder().ForAsset(asset.Id).BuildClosed();
         await _uow.AssetAssignments.AddAsync(closed);
 
-        var command = new ReturnAssetCommand(asset.Id, "user");
+        var command = new ReturnAssetCommand(asset.Id);
 
         var act = async () => await CreateHandler().Handle(command, default);
 

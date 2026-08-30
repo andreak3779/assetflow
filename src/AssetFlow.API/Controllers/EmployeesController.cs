@@ -1,6 +1,8 @@
 using AssetFlow.Application.Dtos;
 using AssetFlow.Application.Queries;
+using AssetFlow.Infrastructure.Identity;
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace AssetFlow.API.Controllers;
@@ -8,6 +10,7 @@ namespace AssetFlow.API.Controllers;
 /// <summary>Read-only employee lookup. P0 ships GET-only; write endpoints land with the Employee management UI (P5).</summary>
 [ApiController]
 [Route("api/employees")]
+[Authorize(Policy = AuthorizationPolicies.Authenticated)]
 public class EmployeesController : ControllerBase
 {
     private readonly ISender _sender;
