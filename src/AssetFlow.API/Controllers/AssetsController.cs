@@ -108,7 +108,7 @@ public class AssetsController : ControllerBase
         [FromBody] AssignAssetRequest body,
         CancellationToken ct)
     {
-        var command = new AssignAssetCommand(id, body.EmployeeId);
+        var command = new AssignAssetCommand(id, body.EmployeeId, body.Notes);
         var assignmentId = await _sender.Send(command, ct);
         return Ok(new AssignAssetResponse(assignmentId));
     }
@@ -132,7 +132,7 @@ public class AssetsController : ControllerBase
 }
 
 /// <summary>Assign-asset request body — just the employee id; operator comes from the JWT.</summary>
-public record AssignAssetRequest(Guid EmployeeId);
+public record AssignAssetRequest(Guid EmployeeId, string? Notes = null);
 
 /// <summary>Response envelope for an assignment action.</summary>
 public record AssignAssetResponse(Guid AssignmentId);

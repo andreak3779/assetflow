@@ -11,4 +11,5 @@ namespace AssetFlow.Application.Commands;
 /// </summary>
 public record AssignAssetCommand(
     Guid AssetId,
-    Guid EmployeeId) : MediatR.IRequest<Guid>;
+    Guid EmployeeId,
+    string? Notes = null) : MediatR.IRequest<Guid>;

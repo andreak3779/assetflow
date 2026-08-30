@@ -12,6 +12,15 @@ public class AssetAssignment
     public DateTimeOffset AssignedAt { get; private set; }
     public DateTimeOffset? ReturnedAt { get; private set; }
     public string? ReturnedByUserId { get; private set; }
+    /// <summary>
+    /// Optional free-form notes recorded at the time of assignment
+    /// (e.g. "assigned to replace failed laptop AST-00012").
+    /// Append-only: settable at construction only, mutable thereafter
+    /// to preserve the audit trail. The plan's audit-trail rule
+    /// ("never delete assignment rows") extends to <em>fields on</em>
+    /// those rows.
+    /// </summary>
+    public string? Notes { get; private set; }
     public bool IsActive => ReturnedAt is null;
 
     private AssetAssignment() { }
@@ -20,13 +29,15 @@ public class AssetAssignment
         Guid assetId,
         Guid employeeId,
         string assignedByUserId,
-        IDateTimeProvider dateTimeProvider)
+        IDateTimeProvider dateTimeProvider,
+        string? notes = null)
     {
         Id = Guid.NewGuid();
         AssetId = assetId;
         EmployeeId = employeeId;
         AssignedByUserId = assignedByUserId;
         AssignedAt = dateTimeProvider.UtcNow;
+        Notes = notes;
     }
 
 
@@ -39,12 +50,13 @@ public class AssetAssignment
         ReturnedByUserId = returnedByUserId;
     }
 
-    public static AssetAssignment Create(Guid assetId, Guid employeeId, string assignedByUserId, IDateTimeProvider dateTimeProvider)
+    public static AssetAssignment Create(
+        Guid assetId,
+        Guid employeeId,
+        string assignedByUserId,
+        IDateTimeProvider dateTimeProvider,
+        string? notes = null)
     {
-        return new AssetAssignment(
-        assetId,
-        employeeId,
-        assignedByUserId,
-        dateTimeProvider);
+        return new AssetAssignment(assetId, employeeId, assignedByUserId, dateTimeProvider, notes);
     }
 }

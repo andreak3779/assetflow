@@ -50,4 +50,27 @@ public class AssetAssignmentTests
         act.Should().Throw<AssignmentAlreadyReturnedException>()
             .WithMessage("*already been returned*");
     }
+
+    [Fact]
+    public void Create_WithNotes_ShouldRecordThemOnTheAssignment()
+    {
+        // P2.2: notes captured at assignment time are part of the audit
+        // trail and survive Return — they're immutable once set.
+        var assignment = new AssetAssignmentBuilder()
+            .WithNotes("Replacing failed laptop AST-00012")
+            .Build();
+
+        assignment.Notes.Should().Be("Replacing failed laptop AST-00012");
+
+        assignment.Return("user-2", _clock);
+        assignment.Notes.Should().Be("Replacing failed laptop AST-00012");
+    }
+
+    [Fact]
+    public void Create_WithoutNotes_ShouldDefaultToNull()
+    {
+        var assignment = CreateAssetAssignment("user-1", _clock);
+
+        assignment.Notes.Should().BeNull();
+    }
 }

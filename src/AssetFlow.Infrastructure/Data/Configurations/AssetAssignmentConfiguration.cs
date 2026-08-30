@@ -24,6 +24,12 @@ public class AssetAssignmentConfiguration : IEntityTypeConfiguration<AssetAssign
         builder.Property(a => a.ReturnedByUserId)
             .HasMaxLength(128);
 
+        // P2.2: free-form notes captured at assignment time. Append-only;
+        // the entity only exposes a setter through the constructor. Max
+        // length matches the descriptive field cap used elsewhere (Notes
+        // on Asset) — anything longer is a candidate for its own entity.
+        builder.Property(a => a.Notes).HasMaxLength(2000);
+
         // Cosmos has no referential integrity. FK properties stay on the document.
         builder.HasOne<Asset>()
             .WithMany()

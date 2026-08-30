@@ -50,7 +50,8 @@ public class AssignAssetHandler : IRequestHandler<AssignAssetCommand, Guid>
             asset.Id,
             request.EmployeeId,
             _userContext.RequireUserId(),
-            _clock);
+            _clock,
+            request.Notes);
 
         await _uow.AssetAssignments.AddAsync(assignment, cancellationToken);
         _uow.Assets.Update(asset);

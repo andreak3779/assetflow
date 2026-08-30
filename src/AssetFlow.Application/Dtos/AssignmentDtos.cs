@@ -8,6 +8,7 @@ public record AssetAssignmentDto(
     DateTimeOffset AssignedAt,
     DateTimeOffset? ReturnedAt,
     string? ReturnedByUserId,
+    string? Notes,
     bool IsActive);
 
 public record MaintenanceRecordDto(
