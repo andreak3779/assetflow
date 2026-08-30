@@ -1,7 +1,9 @@
 using AssetFlow.API.Middleware;
 using AssetFlow.Application;
+using AssetFlow.Application.Abstractions;
 using AssetFlow.Infrastructure;
 using AssetFlow.Infrastructure.Data;
+using AssetFlow.Infrastructure.Identity;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -17,6 +19,14 @@ builder.Services.AddOpenApi();
 builder.Services.AddInfrastructureServices(
     builder.Configuration.GetConnectionString("AssetFlowDb")
     ?? throw new InvalidOperationException("ConnectionStrings:AssetFlowDb is not configured."));
+
+// P1.3: JWT bearer middleware + IJwtService + authorization policies.
+// JwtSettings is bound from the "Jwt" section in appsettings.json. The
+// key is committed for local-dev only — production must override via
+// env var (no production deploy in scope).
+var jwtSettings = builder.Configuration.GetSection("Jwt").Get<JwtSettings>()
+    ?? throw new InvalidOperationException("Jwt configuration section is missing.");
+builder.Services.AddJwtAuthentication(jwtSettings);
 
 // MediatR + FluentValidation + the validation pipeline behaviour.
 builder.Services.AddApplicationServices();
@@ -42,6 +52,12 @@ var app = builder.Build();
 // well-shaped ProblemDetails response. See the doc-comment on
 // ExceptionMiddleware for the status-code mapping.
 app.UseExceptionMiddleware();
+
+// P1.3: auth pipeline. Authentication must run before authorization so
+// [Authorize] attributes can read the principal populated by the JWT
+// bearer middleware.
+app.UseAuthentication();
+app.UseAuthorization();
 
 // Disable HTTPS redirect in tests (the WebApplicationFactory host is HTTP).
 // Production keeps UseHttpsRedirection.

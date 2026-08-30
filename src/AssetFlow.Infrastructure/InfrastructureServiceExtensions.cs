@@ -2,6 +2,7 @@ using AssetFlow.Application.Abstractions;
 using AssetFlow.Domain.Interfaces;
 using AssetFlow.Infrastructure.Data;
 using AssetFlow.Infrastructure.DateTimeProvider;
+using AssetFlow.Infrastructure.Identity;
 using AssetFlow.Infrastructure.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -38,6 +39,7 @@ public static class InfrastructureServiceExtensions
             options.UseCosmos(connectionString, databaseName));
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddSingleton<IDateTimeProvider, SystemDateTimeProvider>();
+        services.AddAssetFlowIdentity();
         return services;
     }
 
@@ -61,6 +63,7 @@ public static class InfrastructureServiceExtensions
             options.UseSqlite(sqliteConnectionString));
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddSingleton<IDateTimeProvider, SystemDateTimeProvider>();
+        services.AddAssetFlowIdentity();
         return services;
     }
 
