@@ -54,6 +54,6 @@ public class GetAllEmployeesHandler : IRequestHandler<GetAllEmployeesQuery, IRea
     public async Task<IReadOnlyList<EmployeeDto>> Handle(
         GetAllEmployeesQuery request, CancellationToken cancellationToken)
         => (await _uow.Employees.GetAllAsync(cancellationToken))
-            .Select(e => new EmployeeDto(e.Id, e.FirstName, e.LastName, e.Email, e.IsActive))
+            .Select(e => new EmployeeDto(e.Id, e.FirstName, e.LastName, e.Email, e.DepartmentId, e.ManagerId, e.IsActive))
             .ToList();
 }

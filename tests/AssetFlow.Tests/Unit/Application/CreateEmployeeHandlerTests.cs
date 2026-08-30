@@ -86,4 +86,25 @@ public class CreateEmployeeHandlerTests
         _uow.SaveChangesCallCount.Should().Be(0);
         _uow.Employees.All.Should().BeEmpty();
     }
+
+    [Fact]
+    public async Task Handle_WithDepartmentAndManagerIds_ShouldRecordThemOnEmployee()
+    {
+        // P2.2: optional org-structure FKs flow through to the entity.
+        var departmentId = Guid.NewGuid();
+        var managerId = Guid.NewGuid();
+        var command = new CreateEmployeeCommand(
+            EmployeeNumber: "EMP-00020",
+            FirstName: "Sub",
+            LastName: "Ordinate",
+            Email: "sub@example.com",
+            DepartmentId: departmentId,
+            ManagerId: managerId);
+
+        await CreateHandler().Handle(command, default);
+
+        var saved = _uow.Employees.All.Single();
+        saved.DepartmentId.Should().Be(departmentId);
+        saved.ManagerId.Should().Be(managerId);
+    }
 }

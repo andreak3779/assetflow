@@ -33,6 +33,26 @@ public class EmployeeConfiguration : IEntityTypeConfiguration<Employee>
         builder.Property(e => e.LastName).HasMaxLength(100).IsRequired();
         builder.Property(e => e.Email).HasMaxLength(256).IsRequired();
 
+        // P2.2: org structure. Two optional FKs:
+        //  - DepartmentId → Department (the employee's home department)
+        //  - ManagerId    → Employee   (self-referencing, direct manager)
+        // Both Restrict on the relational fallback (SQLite). Cosmos has
+        // no referential integrity — the property still exists on the
+        // document, but no cascade or restrict is enforced at the
+        // storage layer. The self-reference in particular is the
+        // tricky one — the Cosmos provider has historically been
+        // picky about self-refs, but the per-property explicit FK
+        // declaration here is the supported shape.
+        builder.HasOne<Department>()
+            .WithMany()
+            .HasForeignKey(e => e.DepartmentId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne<Employee>()
+            .WithMany()
+            .HasForeignKey(e => e.ManagerId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         // Unique-on-Email: enforced at the seed path (P0.0.6) rather than a
         // Cosmos-side constraint (see CategoryConfiguration for rationale).
     }

@@ -11,6 +11,8 @@ public record EmployeeDto(
     string FirstName,
     string LastName,
     string Email,
+    Guid? DepartmentId,
+    Guid? ManagerId,
     bool IsActive);
 
 public record CategoryDto(

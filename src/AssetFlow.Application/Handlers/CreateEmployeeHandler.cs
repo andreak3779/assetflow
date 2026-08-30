@@ -23,7 +23,13 @@ public class CreateEmployeeHandler : IRequestHandler<CreateEmployeeCommand, Guid
     public async Task<Guid> Handle(CreateEmployeeCommand request, CancellationToken cancellationToken)
     {
         var employeeNumber = EmployeeNumber.Create(request.EmployeeNumber);
-        var employee = Employee.Create(request.FirstName, request.LastName, request.Email, employeeNumber);
+        var employee = Employee.Create(
+            request.FirstName,
+            request.LastName,
+            request.Email,
+            employeeNumber,
+            request.DepartmentId,
+            request.ManagerId);
 
         await _uow.Employees.AddAsync(employee, cancellationToken);
         await _uow.SaveChangesAsync(cancellationToken);

@@ -9,4 +9,6 @@ public record CreateEmployeeCommand(
     string EmployeeNumber,
     string FirstName,
     string LastName,
-    string Email) : IRequest<Guid>;
+    string Email,
+    Guid? DepartmentId = null,
+    Guid? ManagerId = null) : IRequest<Guid>;
