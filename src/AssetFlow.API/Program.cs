@@ -29,6 +29,11 @@ builder.Services.AddControllers();
 // and is a no-op on subsequent boots.
 builder.Services.AddHostedService<CosmosBootstrapper>();
 
+// SeedData runs after the bootstrapper (IHostedService.StartAsync order is
+// registration order). It only runs in Development or Testing; production
+// gets nothing. Idempotent: re-runs are a no-op.
+builder.Services.AddHostedService<SeedDataHostedService>();
+
 var app = builder.Build();
 
 // --- Pipeline ----------------------------------------------------------

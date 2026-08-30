@@ -98,6 +98,13 @@ public class AssetFlowApiFactory : WebApplicationFactory<Program>
         if (name == "AssetFlow.Application.Abstractions.IUnitOfWork") return true;
         if (impl?.StartsWith("AssetFlow.Infrastructure.Repositories.", StringComparison.Ordinal) == true) return true;
 
+        // Strip the SeedDataHostedService: the controller integration
+        // tests seed their own data per-test (or assert an empty list),
+        // and a background seed would interfere. The seed's own tests
+        // exercise it directly via BuildHost in
+        // SeedDataHostedServiceTests.
+        if (impl == typeof(SeedDataHostedService).FullName) return true;
+
         return false;
     }
 
