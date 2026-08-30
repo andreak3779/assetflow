@@ -42,7 +42,7 @@ public class GetAllDepartmentsHandler : IRequestHandler<GetAllDepartmentsQuery, 
     public async Task<IReadOnlyList<DepartmentDto>> Handle(
         GetAllDepartmentsQuery request, CancellationToken cancellationToken)
         => (await _uow.Departments.GetAllAsync(cancellationToken))
-            .Select(d => new DepartmentDto(d.Id, d.Name, d.Code, d.IsActive))
+            .Select(d => new DepartmentDto(d.Id, d.Name, d.Code, d.ManagerId, d.IsActive))
             .ToList();
 }
 

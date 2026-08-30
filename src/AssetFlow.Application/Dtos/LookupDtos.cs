@@ -23,6 +23,7 @@ public record DepartmentDto(
     Guid Id,
     string Name,
     string Code,
+    Guid? ManagerId,
     bool IsActive);
 
 public record DashboardSummaryDto(
