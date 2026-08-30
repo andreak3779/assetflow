@@ -222,17 +222,17 @@ These need to be fixed regardless of which phase we pick up next.
 
 ### P2 — Close the data-model gaps (Phase 1 / 3 reconciliation)
 **Goal:** bring the domain model in line with the plan and remove the technical-debt exceptions above.
-- P2.1 Add `MaintenanceType`, `IssuePriority`, `UserRole` enums
+- P2.1 ✅ Enums: `UserRole` landed in P1.1 (`8e5bf43`); `MaintenanceType` + `IssuePriority` landed in `4975469` with `EnumCoverageTests` regression net (5 tests). Entity-shape integration deferred to P2.3 / P2.4.
 - P2.2 Extend `Employee` with `DepartmentId` + `ManagerId` (self-ref), add `Department.ManagerId`, update `EmployeeConfiguration` (self-ref `Restrict`), add migration `AddEmployeeOrgStructure`
 - P2.3 Extend `AssetIssue` with `Title`, `Priority`, `ReportedByEmployeeId` (Guid FK); update `AssetIssueConfiguration`, add migration
 - P2.4 Extend `MaintenanceRecord` with `Type`, `Title`, `ScheduledDate`, `CompletedDate`, `Cost`, `LoggedByUserId`, `VendorId`; update `MaintenanceRecordConfiguration`, add migration
-- P2.5 Add `IEmployeeRepository.GetDirectReportsAsync(managerId)` + handler (`GetTeamAssignmentsHandler`)
-- P2.6 Remove `AssetStatus.Return` enum value + migration that introduced it
-- P2.7 Rename `Employee.EmployeeID` → `Employee.Id`
-- P2.8 Replace `InvalidOperationException` in `AssetAssignment.Return` with a domain exception
-- P2.9 Seed reference data migration (categories, vendors, departments, 4 users, 4 employees, 5 assets, 2 assignments)
+- P2.5 🟡 Deferred to follow P2.2: `IEmployeeRepository.GetDirectReportsAsync(managerId)` needs `Employee.ManagerId`, which doesn't exist yet. Will land as part of the P2.2 entity extension. The `GetTeamAssignmentsHandler` will follow in the same commit.
+- P2.6 ✅ Already closed: `AssetStatus` enum is `Available, Assigned, UnderMaintenance, Retired, Disposed` — no `Return` value. Closed when the dead value was removed (commit predates the bug-tracker entry).
+- P2.7 ✅ Already closed: bug #9 fix renamed `Employee.EmployeeID` → `Employee.Id` (C# idiom). Entity, configuration, repository, fake, handler, and tests all updated.
+- P2.8 ✅ Already closed: bug #8 fix added `DomainException` base + `AssignmentAlreadyReturnedException`; `AssetAssignment.Return` now throws it.
+- P2.9 ✅ Already closed: seed landed as `SeedDataHostedService` in P0.0.6 (`8571f93`). Categories, vendors, departments, employees, assets seeded; 1 active assignment (not 2, since the seed runs against an empty DB and the second assignment would have nothing to attach to). Users deferred to P1.1 alongside the Identity split.
 
-**Done when:** plan's "Domain Model" table matches the C# entities field-for-field, and `dotnet ef migrations script` produces a clean schema diff.
+**Done when:** P2.2–P2.4 land and the domain entities field-for-field match the plan's "Domain Model" table. P2.5 closes in the same commit as P2.2.
 
 ### P3 — Reporting endpoints (Phase 4 close-out)
 - P3.1 `ReportsController`: `GET /api/reports/assets-by-status`, `GET /api/reports/assignments-by-department`, `GET /api/reports/warranty-expiring`
