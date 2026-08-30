@@ -13,6 +13,12 @@ public class FakeEmployeeRepository : IEmployeeRepository
     public Task<IReadOnlyList<Employee>> GetAllAsync(CancellationToken cancellationToken = default)
         => Task.FromResult<IReadOnlyList<Employee>>(_store.ToList());
 
+    public Task<IReadOnlyList<Employee>> GetDirectReportsAsync(Guid managerId, CancellationToken cancellationToken = default)
+        => Task.FromResult<IReadOnlyList<Employee>>(
+            _store.Where(e => e.ManagerId == managerId)
+                  .OrderBy(e => e.LastName).ThenBy(e => e.FirstName)
+                  .ToList());
+
     public Task AddAsync(Employee employee, CancellationToken cancellationToken = default)
     {
         _store.Add(employee);

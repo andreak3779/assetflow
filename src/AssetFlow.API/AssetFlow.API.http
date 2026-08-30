@@ -117,6 +117,20 @@ Accept: application/json
 
 ###
 
+### --- Assignments: team assignments (P2.5) ---
+# P2.5: returns the active assignments held by every direct report
+# of the given manager. Admin-only until P1.1 wires user-employee
+# linking. Example below queries the team of seed employee Bob
+# (EMP-00002) — resolve his Id via GET /api/employees first.
+# POST {{AssetFlow.API_HostAddress}}/api/assignments/team
+# Content-Type: application/json
+#
+# {
+#   "managerId": "00000000-0000-0000-0000-000000000000"
+# }
+
+###
+
 ### --- OpenAPI spec (Development only) ---
 
 GET {{AssetFlow.API_HostAddress}}/openapi/v1.json

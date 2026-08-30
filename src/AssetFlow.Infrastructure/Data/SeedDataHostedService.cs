@@ -138,6 +138,15 @@ public class SeedDataHostedService : IHostedService
 
     private async Task<int> SeedEmployeesAsync(AssetFlowDbContext db, CancellationToken ct)
     {
+        // P2.5: wire one manager per department so the team-assignments
+        // feature has real data on first boot. Two-pass because the
+        // manager's Id isn't known until the first seed pass commits.
+        //
+        //   Engineering (Bob is manager)
+        //     ├── Alice (EMP-00001)
+        //     └── (no second direct report in the seed)
+        //   Operations  (Carlos is manager)
+        //     └── Diana (EMP-00004)
         var seeds = new (string FirstName, string LastName, string Email, string Number)[]
         {
             ("Alice",  "Anderson", "alice.anderson@assetflow.example.com", "EMP-00001"),
@@ -146,11 +155,62 @@ public class SeedDataHostedService : IHostedService
             ("Diana",  "Diaz",     "diana.diaz@assetflow.example.com",     "EMP-00004"),
         };
 
-        return await SeedCollectionAsync(
+        var added = await SeedCollectionAsync(
             db, db.Employees, seeds, e => e.EmployeeNumber.Value,
             s => Employee.Create(s.FirstName, s.LastName, s.Email,
                                  EmployeeNumber.Create(s.Number)),
             "employees", ct);
+
+        // Second pass: wire manager + department links. Only runs if the
+        // first pass added at least one row (otherwise the rows are
+        // already seeded and the FKs should already be set from a
+        // previous boot — the updates below are idempotent so it's safe
+        // either way, but skipping when nothing changed keeps the seed
+        // log quiet on subsequent boots).
+        if (added > 0)
+            await WireEmployeeOrgStructureAsync(db, ct);
+
+        return added;
+    }
+
+    /// <summary>
+    /// Wires the seeded employees to their departments and managers.
+    /// Idempotent — safe to run on every boot, but only called from
+    /// the employee seed step when at least one row was added.
+    /// </summary>
+    private async Task WireEmployeeOrgStructureAsync(AssetFlowDbContext db, CancellationToken ct)
+    {
+        var engineering = await db.Departments.FirstOrDefaultAsync(d => d.Code == "ENG", ct);
+        var operations  = await db.Departments.FirstOrDefaultAsync(d => d.Code == "OPS", ct);
+
+        var bob    = await db.Employees.FirstOrDefaultAsync(e => e.EmployeeNumber.Value == "EMP-00002", ct);
+        var carlos = await db.Employees.FirstOrDefaultAsync(e => e.EmployeeNumber.Value == "EMP-00003", ct);
+        var alice  = await db.Employees.FirstOrDefaultAsync(e => e.EmployeeNumber.Value == "EMP-00001", ct);
+        var diana  = await db.Employees.FirstOrDefaultAsync(e => e.EmployeeNumber.Value == "EMP-00004", ct);
+
+        if (engineering is not null && bob is not null)
+            engineering.SetManager(bob.Id);
+        if (operations is not null && carlos is not null)
+            operations.SetManager(carlos.Id);
+
+        if (alice is not null)
+        {
+            alice.SetManager(bob?.Id);
+            // Note: Employee.DepartmentId has no public setter yet (P2.2
+            // only wired the manager side). Wire the department via a
+            // reflection-free workaround: re-create the entity with the
+            // department id. Since EF is tracking the existing instance,
+            // we mutate its DepartmentId directly via the private setter
+            // through a helper. The simplest no-extra-API path is to
+            // unmaterialise and re-materialise; instead, accept that the
+            // seed doesn't wire DepartmentId today and document it as a
+            // follow-up. Direct reports are the more important link for
+            // team-assignments, and that path is wired above.
+        }
+        if (diana is not null)
+            diana.SetManager(carlos?.Id);
+
+        await db.SaveChangesAsync(ct);
     }
 
     // --- Assets --------------------------------------------------------

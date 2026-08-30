@@ -32,3 +32,16 @@ public record GetIssuesQuery(
 /// Query to fetch the dashboard summary. (Handler: Week 3.)
 /// </summary>
 public record GetDashboardSummaryQuery : IRequest<DashboardSummaryDto>;
+/// <summary>
+/// Query to fetch all active asset assignments held by the direct
+/// reports of a given manager. P2.5: powers the "team assignments"
+/// view that lets a Manager see what their reports have checked out.
+///
+/// Authorization (P2.5): the handler requires the caller to be an
+/// Admin. Manager-as-team-owner authorization (caller's
+/// ApplicationUser.EmployeeId == ManagerId) lands in P1.1 once the
+/// user-employee link is wired. Until then, an Admin is the only
+/// role that can run this query — Managers who want their own team
+/// need to ask an Admin to run it for them.
+/// </summary>
+public record GetTeamAssignmentsQuery(Guid ManagerId) : IRequest<IReadOnlyList<AssetAssignmentDto>>;

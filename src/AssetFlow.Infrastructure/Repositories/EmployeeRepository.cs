@@ -17,6 +17,12 @@ public class EmployeeRepository : IEmployeeRepository
     public async Task<IReadOnlyList<Employee>> GetAllAsync(CancellationToken cancellationToken = default)
         => await _db.Employees.OrderBy(e => e.LastName).ThenBy(e => e.FirstName).ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<Employee>> GetDirectReportsAsync(Guid managerId, CancellationToken cancellationToken = default)
+        => await _db.Employees
+            .Where(e => e.ManagerId == managerId)
+            .OrderBy(e => e.LastName).ThenBy(e => e.FirstName)
+            .ToListAsync(cancellationToken);
+
     public async Task AddAsync(Employee employee, CancellationToken cancellationToken = default)
         => await _db.Employees.AddAsync(employee, cancellationToken);
 
