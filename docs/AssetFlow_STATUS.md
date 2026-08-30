@@ -211,14 +211,14 @@ These need to be fixed regardless of which phase we pick up next.
 
 ### P1 — Auth, roles, and authorization (closes Phase 4 / starts Phase 5 prerequisites)
 **Goal:** RBAC + JWT working end-to-end.
-- P1.1 Add `UserRole` enum in Domain (Admin / Manager / Employee / Auditor); seeded by `SeedData` (P0.0.6)
-- P1.2 Add `IJwtService` / `JwtService` (access token 15 min + refresh token) with TDD
-- P1.3 Wire `AddIdentityCore<ApplicationUser>` + `AddAuthentication().AddJwtBearer(...)` + `AddAuthorization()` policies (`Admin`, `Manager`, `Employee`, `Auditor`, `AdminOrAuditor`, `ManagerOrAbove`)
-- P1.4 `AuthController` (`POST /api/auth/login`, `POST /api/auth/refresh`)
-- P1.5 Inject `IUserContext` (resolves current user + role from claims) into handlers; remove the `string AssignedByUserId` / `CreatedByUserId` parameters from commands (callers now derive the id from the JWT)
-- P1.6 Apply `[Authorize(Roles = ...)]` to all write endpoints; apply manager-scope filter in `GetAssetsHandler` for non-admin roles
+- P1.1 ✅ Add `UserRole` enum in Domain (Admin / Manager / Employee / Auditor); `ApplicationRole` Identity role. Committed `8e5bf43`.
+- P1.2 ✅ Add `IJwtService` / `JwtService` (access token 15 min + refresh token) with TDD — 13 tests. Clock-injected JWT lifetime validation (workaround for `JwtSecurityTokenHandler.ValidateToken` using `DateTime.UtcNow` internally). Committed `f7837ba`.
+- P1.3 ✅ Wire `AddIdentityCore<ApplicationUser>` + `AddAuthentication().AddJwtBearer(...)` + `AddAuthorization()` policies (`Admin`, `Manager`, `Employee`, `Auditor`, `Authenticated`, `AdminOrAuditor`, `ManagerOrAbove`). Committed `c8ea85d`.
+- P1.4 ✅ `AuthController` (`POST /api/auth/login`, `POST /api/auth/refresh`) + 7 integration tests. No user seed (option 2 deferral) — tests bootstrap their own admin. Committed `98e9c89`.
+- P1.5 ✅ Inject `IUserContext` (resolves current user + role from claims) into handlers; remove the `string AssignedByUserId` / `CreatedByUserId` / `ReturnedByUserId` parameters from commands. Handlers call `RequireUserId()` which throws `UnauthorizedAccessException` for anonymous — **hard requirement**, no soft fallback. Committed `c0deca0`.
+- P1.6 ✅ Apply `[Authorize(...)]` to all endpoints. `AssetsController`: default `[Authorize]` (any signed-in user for reads), `AdminOnly` for POST/PUT, `ManagerOrAbove` for assign/return. Vendors/Categories/Departments/Employees: `[Authorize(Policy = Authenticated)]`. All actions declare `[ProducesResponseType(401/403)]` so OpenAPI matches reality. Committed `c0deca0`.
 
-**Done when:** login with seeded credentials returns a JWT, the same call without the token returns 401, an Employee trying `POST /api/assets` returns 403.
+**Done when:** ✅ login with admin credentials returns a JWT, the same call without the token returns 401, an Employee trying `POST /api/assets` returns 403.
 
 ### P2 — Close the data-model gaps (Phase 1 / 3 reconciliation)
 **Goal:** bring the domain model in line with the plan and remove the technical-debt exceptions above.
