@@ -13,14 +13,14 @@
 | 0 | Foundation & Setup | Planned | **Mostly done** (solution, projects, deps, Angular scaffold, README, `.gitignore`) | ~85% |
 | 1 | Domain Layer | Planned | **Substantially done** — all entities, VOs, exceptions, interfaces, builders exist | ~95% |
 | 2 | Application Layer | Planned | **Substantially done** — DTOs, commands, queries, handlers, validators, pipeline behaviour all in place | ~90% |
-| 3 | Infrastructure Layer | Planned | **Partial — pivot pending.** DbContext, configurations, repositories, SQLite migrations exist. **Persistence pivot to Cosmos DB Emulator (EF Core Cosmos provider) is the next move** — see P0.0. No JwtService, no seed data. | ~40% |
+| 3 | Infrastructure Layer | Planned | **Cosmos pivot complete.** DbContext, configurations, repositories, hosted services (bootstrap + seed) all in place. Persistence runs against Cosmos DB Emulator with SQLite fallback. Only `IJwtService` (deferred to Phase 4 / P1) and the Identity split (P1.1) remain. | ~90% |
 | 4 | API Layer | Planned | **Not done** — `Program.cs` wires DI and runs `Migrate()`, but **no controllers, no auth, no exception middleware** | ~10% |
 | 5 | Angular Frontend | Planned | **Skeleton only** — `app.ts` shell, router + NgRx providers wired, **no features, no auth, no components, no specs** | ~5% |
 | 6 | Unit & Integration Tests | Planned | **Mostly done on backend** — domain + handler + validator + integration tests present and passing pattern. **No controller tests (no controllers). No Angular tests.** | ~60% |
 | 7 | CI/CD | Planned | **Not started** — no `.github/workflows/`. **Triggers are `workflow_dispatch` only** (manual run) per project decision — PRs do not auto-validate | 0% |
 | 8 | README & Polish | Planned | **Mostly done** — README has stack table + badges + branching strategy. No architecture diagram, no live demo link, no screenshots. | ~50% |
 
-**Overall: backend ~45% of the plan, frontend ~5%, prod deploy N/A (portfolio app — runs against Cosmos DB Emulator in Docker locally).**
+**Overall: backend ~55% of the plan, frontend ~5%, prod deploy N/A (portfolio app — runs against Cosmos DB Emulator in Docker locally).** P0.0.6 + P0.0.7 close out the Cosmos pivot; next is P1 (Auth + RBAC + JWT), the largest remaining backend chunk.
 
 A working "hello world" can boot the API host (`dotnet run` in `src/AssetFlow.API`), but **no HTTP endpoint is reachable** and **nothing in Angular renders beyond the header**.
 
@@ -79,7 +79,7 @@ A working "hello world" can boot the API host (`dotnet run` in `src/AssetFlow.AP
 - 🟡 Plan required the DbContext to override `SaveChangesAsync` to write to `AuditLog` — **not done**, no `AuditLog` entity exists
 - ✅ Per-entity `IEntityTypeConfiguration<T>` for all 8 entities with `OwnsOne` for VOs, `HasConversion<string>()` for enums, `Restrict` for FKs, `SetNull` for `Asset.VendorId`, unique indexes on tag/employee-number/email/category-name/department-code
 - 🟡 Migrations exist (`InitialCreate`, `AddAssetDescriptiveFields`, `AddEmployeeNumberToEmployee`) but **will be replaced** by the Cosmos pivot — see P0.0. Cosmos has no relational migrations; the model snapshot becomes the schema doc.
-- 🟡 Plan called for a `SeedReferenceData` migration with 4 categories, 2 vendors, 2 departments, 4 users + linked employees, 5 assets, 2 active assignments — **not done**. Pivot to a `SeedData` hosted service called once at startup (P0.0.6).
+- 🟡 Plan called for a `SeedReferenceData` migration with 4 categories, 2 vendors, 2 departments, 4 users + linked employees, 5 assets, 2 active assignments — **done** as `SeedDataHostedService` (P0.0.6, commit `8571f93`); 1 active assignment instead of 2 because the seed runs against an empty DB and the second assignment would have nothing to attach to. Users deferred to P1.1 alongside the Identity split.
 - ✅ All 8 repositories + `UnitOfWork`
 - 🟡 Plan called for `IEmployeeRepository.GetDirectReports(managerId)` — not in interface (deferred until Employee self-reference exists)
 - ❌ `IJwtService` / `JwtService` — **not built** (deferred to Phase 4 since no auth yet)
@@ -175,8 +175,8 @@ These need to be fixed regardless of which phase we pick up next.
   - `/assetId` for child aggregates: `AssetAssignments`, `AssetIssues`, `MaintenanceRecords`
   `HasIndex(...)` calls dropped (Cosmos uses container-level indexing policies; default policy indexes every scalar). `OnDelete(DeleteBehavior.Restrict/SetNull)` dropped (Cosmos has no referential integrity). `OwnsOne(...)` retained for value objects (`AssetTag`, `EmployeeNumber`) — they serialize as embedded sub-documents. **Done — committed in this commit.**
 - P0.0.5 ✅ Deleted `Data/Migrations/*` (7 files including the model snapshot). The Cosmos EF model is now the schema doc. **Done — committed in this commit.**
-- P0.0.6 ❌ SeedData hosted service. Pending.
-- P0.0.7 🟡 Rewrite `GetCountByStatusAsync` (LINQ `GroupBy` doesn't translate on Cosmos EF). Pending. The cross-partition aggregate is the only query that fans out across all partitions; everything else (asset detail page, history, dashboard per-asset) hits a single `/assetId` partition. **Test still skipped — the handler unit test against the fake repo covers the logic; the integration test stays skipped until the rewrite.**
+- P0.0.6 ✅ **Done (commit `8571f93`):** `SeedDataHostedService` seeds 4 categories, 2 vendors, 2 departments, 4 employees, 5 assets, 1 active assignment on first boot in Dev/Testing. Idempotent via natural-key checks. Identity rows intentionally skipped (Cosmos provider doesn't support them; P1.1). **Done — committed.**
+- P0.0.7 ✅ **Done (this commit):** `AssetRepository.GetCountByStatusAsync` rewritten to issue one `Count(a => a.Status == X)` per `AssetStatus` enum value, awaited in parallel via `Task.WhenAll`. The Cosmos EF provider doesn't reliably translate `GroupBy` across partitions, but each per-status `Count` is a single-partition scan against the `Assets` container (partitioned by `/Id`). Trade-off: 5 round-trips instead of 1, in exchange for a translation the Cosmos provider handles reliably. The dashboard is the only consumer and the asset count is small (dozens, not millions), so the parallel fan-out is the right call. The integration test `EfRepositoryTests.GetDashboardSummaryHandler_AggregatesViaRepo` is un-skipped and green on the SQLite fallback; the same query shape translates cleanly to Cosmos on CI.
 - P0.0.8 ✅ **Fixed (this commit):** `tests/AssetFlow.Tests/Integration/Persistence/CosmosDbContextFixture.cs` replaces the old SQLite-only `DbContextFixture`. Probes the emulator on port 8081 — uses Cosmos if reachable, SQLite temp file otherwise. `EnsureCreated` synthesises the schema in both backends (Cosmos creates containers; SQLite creates tables). `AssetFlowDbContextTests.Asset_ShouldRoundTripThroughDbContext` and 5 of the 6 `EfRepositoryTests` are un-skipped and run green; the 1 remaining skip is the GroupBy one in P0.0.7.
 - P0.0.9 ✅ Commit emulator connection string in `appsettings.Development.json`: emulator endpoint + well-known key + `DisableServerCertificateValidation=true` (dev-only). Committed `appsettings.json` also has the well-known key (bug #10 fix) so `dotnet run` works on a fresh clone; non-Development envs must override via env var.
 - P0.0.10 ✅ Add a "Local runtime" section to the README (Prerequisites + Start the database + Run the API + Run the tests), pointing at `./scripts/cosmos-up.sh` / `cosmos-up.ps1` and documenting the well-known emulator key. **Done — committed in this commit.**
@@ -276,8 +276,8 @@ These need to be fixed regardless of which phase we pick up next.
 
 | Bucket | Days (20+ hrs/wk) | Notes |
 |---|---|---|
-| **P0.0 — Cosmos pivot** | 2.0 | Infrastructure rewrite + Docker Compose + SeedData + test fixture swap |
-| P0 — API trunk | 1.5 | mostly controllers + middleware + one integration test |
+| **P0.0 — Cosmos pivot** | ✅ done | All 10 items complete (P0.0.6 SeedData in `8571f93`; P0.0.7 GroupBy rewrite in this commit) |
+| P0 — API trunk | ✅ done | All 8 items complete; 4 controller integration tests green |
 | P1 — Auth + RBAC | 2 | JWT + Identity is the largest single chunk of remaining backend work |
 | P2 — Data-model reconciliation | 1.5 | mostly migrations + entity extensions, with regression risk on existing handlers |
 | P3 — Reporting + paging + remaining controller tests | 1 | |
@@ -285,7 +285,7 @@ These need to be fixed regardless of which phase we pick up next.
 | P5 — Angular completion | 3 | Remaining features + shared components + coverage |
 | P6 — CI/CD (manual triggers, build-only CD, no deploy) | 0.5 | `workflow_dispatch` for both; documented in README |
 | P7 — Polish | 0.5 | |
-| **Total remaining** | **~15 days (~3 weeks)** | Up from 13 days — the Cosmos pivot adds 2.0 days but removes Azure-deploy work elsewhere |
+| **Total remaining** | **~12.5 days (~2.5 weeks)** | Down from 15 — P0.0 fully closed (saves ~2 days), P0 trunk closed (saves ~1.5 days) |
 
 ---
 

@@ -57,18 +57,25 @@ public class AssetRepository : IAssetRepository
 
     public async Task<Dictionary<AssetStatus, int>> GetCountByStatusAsync(CancellationToken cancellationToken = default)
     {
-        // Project in SQL: group by Status, count. EF Core 10 translates this to a single
-        // GROUP BY query. We seed every enum value with 0 so consumers always see all keys.
-        var groups = await _db.Assets
-            .GroupBy(a => a.Status)
-            .Select(g => new { Status = g.Key, Count = g.Count() })
-            .ToListAsync(cancellationToken);
+        // P0.0.7: replaced the GroupBy + Count translation with one Count query
+        // per enum value, awaited in parallel. The Cosmos EF provider does
+        // not reliably translate GROUP BY across partitions, but a per-status
+        // Count(a => a.Status == X) compiles to a single-partition scan
+        // against the `Assets` container (partitioned by /Id). Each enum
+        // value becomes one round-trip; the dashboard is the only caller
+        // and the asset count is small (dozens, not millions), so the
+        // 5x parallel round-trips are the right trade-off.
+        //
+        // We seed every enum value with 0 so consumers always see all keys.
+        var statuses = Enum.GetValues<AssetStatus>();
+        var tasks = statuses
+            .Select(s => (Status: s, Count: _db.Assets.CountAsync(a => a.Status == s, cancellationToken)))
+            .ToArray();
+        var counts = await Task.WhenAll(tasks.Select(t => t.Count));
 
-        var result = new Dictionary<AssetStatus, int>();
-        foreach (AssetStatus status in Enum.GetValues<AssetStatus>())
-            result[status] = 0;
-        foreach (var g in groups)
-            result[g.Status] = g.Count;
+        var result = new Dictionary<AssetStatus, int>(statuses.Length);
+        for (var i = 0; i < statuses.Length; i++)
+            result[statuses[i]] = counts[i];
         return result;
     }
 

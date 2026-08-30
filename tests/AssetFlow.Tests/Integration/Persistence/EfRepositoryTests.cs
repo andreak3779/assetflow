@@ -22,11 +22,11 @@ namespace AssetFlow.Tests.Integration.Persistence;
 /// </summary>
 public class EfRepositoryTests : IClassFixture<CosmosDbContextFixture>
 {
-    // Bug #0.0.7: GetCountByStatusAsync uses GroupBy which is unreliable on
-    // the Cosmos provider. The test that exercises it is skipped here and
-    // will be re-enabled when the rewrite lands.
-    private const string GroupBySkippedMessage =
-        "Awaiting P0.0.7 (GroupBy rewrite for Cosmos) — see docs/AssetFlow_STATUS.md.";
+    // Bug #0.0.7 (resolved): GetCountByStatusAsync was rewritten to issue one
+    // Count query per AssetStatus enum value, awaited in parallel, instead of
+    // GroupBy + Count (which the Cosmos EF provider doesn't translate
+    // reliably across partitions). See AssetRepository.GetCountByStatusAsync
+    // for the full rationale.
 
     private readonly CosmosDbContextFixture _fixture;
 
@@ -170,13 +170,16 @@ public class EfRepositoryTests : IClassFixture<CosmosDbContextFixture>
         result.Items.Should().OnlyContain(a => a.Status == AssetStatus.Available);
     }
 
-    [Fact(Skip = GroupBySkippedMessage)]
+    [Fact]
     public async Task GetDashboardSummaryHandler_AggregatesViaRepo()
     {
-        // Skipped pending the P0.0.7 GroupBy rewrite for Cosmos. The
-        // handler logic is exercised by the unit test against the fake
-        // repository; this integration test will come back when the
-        // store-side aggregation is implemented per-status.
+        // P0.0.7: GetCountByStatusAsync was rewritten to avoid GroupBy
+        // (which the Cosmos EF provider doesn't translate reliably across
+        // partitions). The new implementation issues one Count query per
+        // AssetStatus enum value, awaited in parallel. This test asserts
+        // the rewrite produces the correct per-status aggregation on
+        // whatever backend the fixture selected (Cosmos emulator or
+        // SQLite fallback).
         await using var seedCtx = _fixture.CreateContext();
 
         var category = Category.Create("Dashboard Cat", "for tests");
