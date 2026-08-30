@@ -38,8 +38,10 @@ public class CreateAssetHandler : IRequestHandler<CreateAssetCommand, Guid>
             dto.VendorId,
             dto.SerialNumber,
             dto.Model,
+            dto.Description,
             dto.PurchaseDate,
-            dto.WarrantyExpiresAt,
+            dto.PurchaseCost,
+            dto.WarrantyExpiry,
             dto.Notes);
 
         await _uow.Assets.AddAsync(asset, cancellationToken);

@@ -35,11 +35,12 @@ Content-Type: application/json
     "vendorId": null,
     "serialNumber": "SN-12345",
     "model": "Latitude 5540",
+    "description": "Standard-issue engineering laptop",
     "purchaseDate": "2025-01-15T00:00:00+00:00",
-    "warrantyExpiresAt": "2028-01-15T00:00:00+00:00",
+    "purchaseCost": 1450.00,
+    "warrantyExpiry": "2028-01-15",
     "notes": "Assigned to engineering pool"
-  },
-  "createdByUserId": "admin"
+  }
 }
 
 ###
@@ -56,8 +57,10 @@ Content-Type: application/json
   "categoryId": "00000000-0000-0000-0000-000000000001",
   "serialNumber": "SN-12345",
   "model": "Latitude 5540",
+  "description": "Standard-issue engineering laptop",
   "purchaseDate": "2025-01-15T00:00:00+00:00",
-  "warrantyExpiresAt": "2028-01-15T00:00:00+00:00",
+  "purchaseCost": 1450.00,
+  "warrantyExpiry": "2028-01-15",
   "notes": "Refurb unit — battery replaced 2026-02-01"
 }
 

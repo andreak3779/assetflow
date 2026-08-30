@@ -25,8 +25,10 @@ public class UpdateAssetHandlerTests
         CategoryId: Guid.NewGuid(),
         SerialNumber: "SN-XYZ-001",
         Model: "Latitude 5540",
+        Description: "Engineering laptop",
         PurchaseDate: DateTimeOffset.UtcNow.AddYears(-1),
-        WarrantyExpiresAt: DateTimeOffset.UtcNow.AddYears(2),
+        PurchaseCost: 1450.00m,
+        WarrantyExpiry: new DateOnly(DateTime.UtcNow.Year + 2, 1, 15),
         Notes: "Updated notes");
 
     [Fact]

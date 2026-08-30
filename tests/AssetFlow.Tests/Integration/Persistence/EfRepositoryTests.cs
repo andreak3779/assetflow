@@ -134,7 +134,9 @@ public class EfRepositoryTests : IClassFixture<CosmosDbContextFixture>
         var dto = new CreateAssetDto(
             "AST-90003", "TagExists Laptop", categoryId,
             VendorId: null, SerialNumber: null, Model: null,
-            PurchaseDate: null, WarrantyExpiresAt: null, Notes: null);
+            Description: null,
+            PurchaseDate: null, PurchaseCost: null,
+            WarrantyExpiry: null, Notes: null);
         var command = new CreateAssetCommand(dto);
         var newId = await handler.Handle(command, default);
         newId.Should().NotBeEmpty();

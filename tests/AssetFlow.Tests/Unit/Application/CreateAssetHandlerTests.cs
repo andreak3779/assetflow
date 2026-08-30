@@ -30,8 +30,10 @@ public class CreateAssetHandlerTests
             VendorId: null,
             SerialNumber: null,
             Model: null,
+            Description: null,
             PurchaseDate: null,
-            WarrantyExpiresAt: null,
+            PurchaseCost: null,
+            WarrantyExpiry: null,
             Notes: null);
         var command = new CreateAssetCommand(dto);
 
@@ -61,8 +63,10 @@ public class CreateAssetHandlerTests
             VendorId: null,
             SerialNumber: null,
             Model: null,
+            Description: null,
             PurchaseDate: null,
-            WarrantyExpiresAt: null,
+            PurchaseCost: null,
+            WarrantyExpiry: null,
             Notes: null);
         var command = new CreateAssetCommand(dto);
 
@@ -86,8 +90,10 @@ public class CreateAssetHandlerTests
             VendorId: null,
             SerialNumber: null,
             Model: null,
+            Description: null,
             PurchaseDate: null,
-            WarrantyExpiresAt: null,
+            PurchaseCost: null,
+            WarrantyExpiry: null,
             Notes: null);
         var command = new CreateAssetCommand(dto);
 
@@ -105,7 +111,7 @@ public class CreateAssetHandlerTests
         var categoryId = Guid.NewGuid();
         var vendorId = Guid.NewGuid();
         var purchaseDate = DateTimeOffset.UtcNow.AddYears(-1);
-        var warranty = DateTimeOffset.UtcNow.AddYears(2);
+        var warranty = new DateOnly(DateTime.UtcNow.Year + 2, 1, 15);
         var dto = new CreateAssetDto(
             Tag: "AST-00020",
             Name: "Dell Latitude",
@@ -113,8 +119,10 @@ public class CreateAssetHandlerTests
             VendorId: vendorId,
             SerialNumber: "SN-DEL-12345",
             Model: "Latitude 5540",
+            Description: "Engineering laptop",
             PurchaseDate: purchaseDate,
-            WarrantyExpiresAt: warranty,
+            PurchaseCost: 1450.00m,
+            WarrantyExpiry: warranty,
             Notes: "Refurb unit");
         var command = new CreateAssetCommand(dto);
 
@@ -127,8 +135,10 @@ public class CreateAssetHandlerTests
         saved.VendorId.Should().Be(vendorId);
         saved.SerialNumber.Should().Be("SN-DEL-12345");
         saved.Model.Should().Be("Latitude 5540");
+        saved.Description.Should().Be("Engineering laptop");
         saved.PurchaseDate.Should().Be(purchaseDate);
-        saved.WarrantyExpiresAt.Should().Be(warranty);
+        saved.PurchaseCost.Should().Be(1450.00m);
+        saved.WarrantyExpiry.Should().Be(warranty);
         saved.Notes.Should().Be("Refurb unit");
     }
 
@@ -142,8 +152,10 @@ public class CreateAssetHandlerTests
             VendorId: null,
             SerialNumber: null,
             Model: null,
+            Description: null,
             PurchaseDate: null,
-            WarrantyExpiresAt: null,
+            PurchaseCost: null,
+            WarrantyExpiry: null,
             Notes: null);
         var command = new CreateAssetCommand(dto);
 

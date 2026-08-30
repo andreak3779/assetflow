@@ -57,15 +57,17 @@ public class GetAssetByIdHandlerTests
     {
         var asset = new AssetBuilder().WithTag("AST-00031").Build();
         var purchaseDate = DateTimeOffset.UtcNow.AddYears(-1);
-        var warranty = DateTimeOffset.UtcNow.AddYears(2);
+        var warranty = new DateOnly(DateTime.UtcNow.Year + 2, 1, 15);
         asset.UpdateDetails(
             name: asset.Name,
             vendorId: Guid.NewGuid(),
             categoryId: asset.CategoryId,
             serialNumber: "SN-XYZ-987",
             model: "ThinkPad X1",
+            description: "Mobile dev laptop",
             purchaseDate: purchaseDate,
-            warrantyExpiresAt: warranty,
+            purchaseCost: 1899.00m,
+            warrantyExpiry: warranty,
             notes: "Assigned to mobile devs");
         await _uow.Assets.AddAsync(asset);
 
@@ -74,8 +76,10 @@ public class GetAssetByIdHandlerTests
         result.Should().NotBeNull();
         result!.SerialNumber.Should().Be("SN-XYZ-987");
         result.Model.Should().Be("ThinkPad X1");
+        result.Description.Should().Be("Mobile dev laptop");
         result.PurchaseDate.Should().Be(purchaseDate);
-        result.WarrantyExpiresAt.Should().Be(warranty);
+        result.PurchaseCost.Should().Be(1899.00m);
+        result.WarrantyExpiry.Should().Be(warranty);
         result.Notes.Should().Be("Assigned to mobile devs");
     }
 

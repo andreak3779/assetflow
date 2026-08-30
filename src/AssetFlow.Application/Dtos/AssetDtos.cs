@@ -26,6 +26,8 @@ public record AssetDetailDto(
     Guid? VendorId,
     string? SerialNumber,
     string? Model,
+    string? Description,
     DateTimeOffset? PurchaseDate,
-    DateTimeOffset? WarrantyExpiresAt,
+    decimal? PurchaseCost,
+    DateOnly? WarrantyExpiry,
     string? Notes);

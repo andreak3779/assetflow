@@ -21,8 +21,17 @@ public class Asset
     public Guid? VendorId { get; private set; }
     public string? SerialNumber { get; private set; }
     public string? Model { get; private set; }
+    public string? Description { get; private set; }
     public DateTimeOffset? PurchaseDate { get; private set; }
-    public DateTimeOffset? WarrantyExpiresAt { get; private set; }
+    public decimal? PurchaseCost { get; private set; }
+    /// <summary>
+    /// Date (no time component) on which the manufacturer's warranty expires.
+    /// Renamed from <c>WarrantyExpiresAt</c> in P2.2 to match the plan's
+    /// "Domain Model" table and to use <see cref="DateOnly"/> instead of
+    /// <see cref="DateTimeOffset"/> — a warranty is a calendar fact, not an
+    /// instant in time.
+    /// </summary>
+    public DateOnly? WarrantyExpiry { get; private set; }
     public string? Notes { get; private set; }
 
     // Parameterless ctor required by EF Core for materialization.
@@ -71,8 +80,10 @@ public class Asset
         Guid? vendorId,
         string? serialNumber,
         string? model,
+        string? description,
         DateTimeOffset? purchaseDate,
-        DateTimeOffset? warrantyExpiresAt,
+        decimal? purchaseCost,
+        DateOnly? warrantyExpiry,
         string? notes)
     {
         var asset = Create(tag, name, vendorId, categoryId);
@@ -82,8 +93,10 @@ public class Asset
             categoryId: categoryId,
             serialNumber: serialNumber,
             model: model,
+            description: description,
             purchaseDate: purchaseDate,
-            warrantyExpiresAt: warrantyExpiresAt,
+            purchaseCost: purchaseCost,
+            warrantyExpiry: warrantyExpiry,
             notes: notes);
         return asset;
     }
@@ -100,8 +113,10 @@ public class Asset
         Guid categoryId,
         string? serialNumber,
         string? model,
+        string? description,
         DateTimeOffset? purchaseDate,
-        DateTimeOffset? warrantyExpiresAt,
+        decimal? purchaseCost,
+        DateOnly? warrantyExpiry,
         string? notes)
     {
         if (string.IsNullOrWhiteSpace(name))
@@ -114,8 +129,10 @@ public class Asset
         CategoryId = categoryId;
         SerialNumber = serialNumber;
         Model = model;
+        Description = description;
         PurchaseDate = purchaseDate;
-        WarrantyExpiresAt = warrantyExpiresAt;
+        PurchaseCost = purchaseCost;
+        WarrantyExpiry = warrantyExpiry;
         Notes = notes;
     }
 

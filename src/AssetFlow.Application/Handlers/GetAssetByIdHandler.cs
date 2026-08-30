@@ -30,8 +30,10 @@ public class GetAssetByIdHandler : IRequestHandler<GetAssetByIdQuery, AssetDetai
             VendorId: asset.VendorId,
             SerialNumber: asset.SerialNumber,
             Model: asset.Model,
+            Description: asset.Description,
             PurchaseDate: asset.PurchaseDate,
-            WarrantyExpiresAt: asset.WarrantyExpiresAt,
+            PurchaseCost: asset.PurchaseCost,
+            WarrantyExpiry: asset.WarrantyExpiry,
             Notes: asset.Notes);
     }
 }

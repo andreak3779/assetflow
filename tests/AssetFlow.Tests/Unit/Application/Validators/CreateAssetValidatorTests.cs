@@ -17,8 +17,10 @@ public class CreateAssetValidatorTests
         VendorId: null,
         SerialNumber: null,
         Model: null,
+        Description: null,
         PurchaseDate: null,
-        WarrantyExpiresAt: null,
+        PurchaseCost: null,
+        WarrantyExpiry: null,
         Notes: null);
 
     [Fact]

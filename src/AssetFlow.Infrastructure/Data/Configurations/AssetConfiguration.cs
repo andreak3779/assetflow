@@ -46,7 +46,18 @@ public class AssetConfiguration : IEntityTypeConfiguration<Asset>
 
         builder.Property(a => a.SerialNumber).HasMaxLength(100);
         builder.Property(a => a.Model).HasMaxLength(100);
+        builder.Property(a => a.Description).HasMaxLength(2000);
         builder.Property(a => a.Notes).HasMaxLength(2000);
+
+        // P2.2: WarrantyExpiry is DateOnly (renamed from WarrantyExpiresAt
+        // : DateTimeOffset). The Cosmos provider stores DateOnly as
+        // DateTime under the hood, so the explicit conversion round-trips
+        // to midnight UTC and back — matches what the Cosmos Data
+        // Explorer shows when you inspect an asset document.
+        builder.Property(a => a.WarrantyExpiry)
+            .HasConversion<DateTime?>(
+                d => d.HasValue ? d.Value.ToDateTime(TimeOnly.MinValue) : (DateTime?)null,
+                v => v.HasValue ? DateOnly.FromDateTime(v.Value) : (DateOnly?)null);
 
         // Cosmos has no referential integrity — OnDelete is a no-op on the provider.
         // The FK properties still exist on the document, so reads work; we just

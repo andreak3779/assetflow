@@ -177,8 +177,10 @@ public class AssetsControllerIntegrationTests : IClassFixture<AssetFlowApiFactor
                 vendorId = (Guid?)null,
                 serialNumber = (string?)null,
                 model = (string?)null,
+                description = (string?)null,
                 purchaseDate = (DateTimeOffset?)null,
-                warrantyExpiresAt = (DateTimeOffset?)null,
+                purchaseCost = (decimal?)null,
+                warrantyExpiry = (DateOnly?)null,
                 notes = (string?)null
             }
         });

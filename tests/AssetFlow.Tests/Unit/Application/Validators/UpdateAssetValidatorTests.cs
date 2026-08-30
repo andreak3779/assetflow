@@ -18,7 +18,9 @@ public class UpdateAssetValidatorTests
         VendorId: Guid.NewGuid(),
         CategoryId: Guid.NewGuid(),
         SerialNumber: null, Model: null,
-        PurchaseDate: null, WarrantyExpiresAt: null, Notes: null);
+        Description: null,
+        PurchaseDate: null, PurchaseCost: null,
+        WarrantyExpiry: null, Notes: null);
 
     [Fact]
     public void Validate_WithValidCommand_ShouldNotHaveAnyErrors()

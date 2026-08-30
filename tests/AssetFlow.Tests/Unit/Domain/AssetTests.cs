@@ -160,7 +160,7 @@ public class AssetTests
         var asset = CreateAvailableAsset();
         var categoryId = Guid.NewGuid();
         var purchaseDate = DateTimeOffset.UtcNow.AddYears(-1);
-        var warranty = DateTimeOffset.UtcNow.AddYears(2);
+        var warranty = new DateOnly(DateTime.UtcNow.Year + 2, 1, 15);
 
         asset.UpdateDetails(
             name: "Renamed Laptop",
@@ -168,16 +168,20 @@ public class AssetTests
             categoryId: categoryId,
             serialNumber: "SN-12345",
             model: "Latitude 5540",
+            description: "Refurbished unit",
             purchaseDate: purchaseDate,
-            warrantyExpiresAt: warranty,
+            purchaseCost: 1299.00m,
+            warrantyExpiry: warranty,
             notes: "Refurbished");
 
         asset.Name.Should().Be("Renamed Laptop");
         asset.CategoryId.Should().Be(categoryId);
         asset.SerialNumber.Should().Be("SN-12345");
         asset.Model.Should().Be("Latitude 5540");
+        asset.Description.Should().Be("Refurbished unit");
         asset.PurchaseDate.Should().Be(purchaseDate);
-        asset.WarrantyExpiresAt.Should().Be(warranty);
+        asset.PurchaseCost.Should().Be(1299.00m);
+        asset.WarrantyExpiry.Should().Be(warranty);
         asset.Notes.Should().Be("Refurbished");
     }
 
@@ -190,7 +194,9 @@ public class AssetTests
             vendorId: null,
             categoryId: Guid.NewGuid(),
             serialNumber: null, model: null,
-            purchaseDate: null, warrantyExpiresAt: null, notes: null);
+            description: null,
+            purchaseDate: null, purchaseCost: null,
+            warrantyExpiry: null, notes: null);
         act.Should().Throw<ArgumentException>().WithMessage("*Name*");
     }
 
@@ -203,7 +209,9 @@ public class AssetTests
             vendorId: null,
             categoryId: Guid.Empty,
             serialNumber: null, model: null,
-            purchaseDate: null, warrantyExpiresAt: null, notes: null);
+            description: null,
+            purchaseDate: null, purchaseCost: null,
+            warrantyExpiry: null, notes: null);
         act.Should().Throw<ArgumentException>().WithMessage("*CategoryId*");
     }
 
@@ -218,7 +226,9 @@ public class AssetTests
             vendorId: null,
             categoryId: Guid.NewGuid(),
             serialNumber: null, model: null,
-            purchaseDate: null, warrantyExpiresAt: null, notes: null);
+            description: null,
+            purchaseDate: null, purchaseCost: null,
+            warrantyExpiry: null, notes: null);
 
         asset.Status.Should().Be(originalStatus);
     }

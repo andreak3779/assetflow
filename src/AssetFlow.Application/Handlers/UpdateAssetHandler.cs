@@ -27,8 +27,10 @@ public class UpdateAssetHandler : IRequestHandler<UpdateAssetCommand, Guid>
             categoryId: request.CategoryId,
             serialNumber: request.SerialNumber,
             model: request.Model,
+            description: request.Description,
             purchaseDate: request.PurchaseDate,
-            warrantyExpiresAt: request.WarrantyExpiresAt,
+            purchaseCost: request.PurchaseCost,
+            warrantyExpiry: request.WarrantyExpiry,
             notes: request.Notes);
 
         _uow.Assets.Update(asset);

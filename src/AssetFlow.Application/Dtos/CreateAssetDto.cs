@@ -9,8 +9,10 @@ namespace AssetFlow.Application.Dtos;
 /// <param name="VendorId">Optional vendor.</param>
 /// <param name="SerialNumber">Optional serial number.</param>
 /// <param name="Model">Optional model designation.</param>
+/// <param name="Description">Optional free-form description.</param>
 /// <param name="PurchaseDate">Optional purchase date.</param>
-/// <param name="WarrantyExpiresAt">Optional warranty expiry.</param>
+/// <param name="PurchaseCost">Optional purchase cost (currency-agnostic decimal).</param>
+/// <param name="WarrantyExpiry">Optional warranty expiry as a calendar date (YYYY-MM-DD).</param>
 /// <param name="Notes">Optional free-form notes.</param>
 public record CreateAssetDto(
     string Tag,
@@ -19,6 +21,8 @@ public record CreateAssetDto(
     Guid? VendorId,
     string? SerialNumber,
     string? Model,
+    string? Description,
     DateTimeOffset? PurchaseDate,
-    DateTimeOffset? WarrantyExpiresAt,
+    decimal? PurchaseCost,
+    DateOnly? WarrantyExpiry,
     string? Notes);
