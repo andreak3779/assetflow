@@ -29,6 +29,9 @@
          compiles standalone (referenced by the test project) so we declare it explicitly
          to keep CosmosBootstrapper compiling in all project graphs. -->
     <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.0" />
+    <!-- P1.2: JWT issuance + (P1.3) bearer middleware. -->
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.10" />
+    <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.19.2" />
     <PackageReference Include="SQLitePCLRaw.lib.e_sqlite3" Version="3.50.3" />
   </ItemGroup>
 
