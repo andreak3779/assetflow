@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using AssetFlow.Application.Abstractions;
 using AssetFlow.Domain.Exceptions;
 using FluentValidation;
 
@@ -10,13 +11,15 @@ namespace AssetFlow.API.Middleware;
 /// unhandled exception in a downstream controller / handler is converted to
 /// a JSON <see cref="ProblemDetails"/> response with the right HTTP status.
 ///
-/// Mapping (per docs/AssetFlow_STATUS.md P0.2):
-///   <see cref="ValidationException"/>          → 400 Bad Request   (with field errors)
-///   <see cref="ArgumentException"/>           → 400 Bad Request
-///   <see cref="KeyNotFoundException"/>        → 404 Not Found
-///   <see cref="DomainException"/>             → 409 Conflict      (state-machine violations)
+/// Mapping (per docs/AssetFlow_STATUS.md P0.2 + P1.x):
+///   <see cref="ValidationException"/>     → 400 Bad Request   (with field errors)
+///   <see cref="ArgumentException"/>       → 400 Bad Request
+///   <see cref="KeyNotFoundException"/>    → 404 Not Found
+///   <see cref="DomainException"/>         → 409 Conflict      (state-machine violations)
 ///   <see cref="UnauthorizedAccessException"/> → 403 Forbidden
-///   <see cref="Exception"/>                   → 500 Internal Server Error (log only, generic message)
+///   <see cref="AuthenticationException"/> → 401 Unauthorized  (login / refresh)
+///   <see cref="InvalidJwtException"/>     → 401 Unauthorized  (token validation)
+///   <see cref="Exception"/>               → 500 Internal Server Error (log only, generic message)
 ///
 /// P0 ships without auth, so the 403 path is dormant. P1 will start
 /// throwing <see cref="UnauthorizedAccessException"/> from the auth filter.
@@ -110,6 +113,25 @@ public class ExceptionMiddleware
                 context,
                 HttpStatusCode.Forbidden,
                 title: "Forbidden",
+                detail: ex.Message);
+        }
+        catch (AuthenticationException ex)
+        {
+            // Thrown by LoginCommandHandler / RefreshTokenCommandHandler on
+            // bad credentials. Do NOT leak which side failed (email vs
+            // password) — the handler already returns a generic message.
+            await WriteProblemAsync(
+                context,
+                HttpStatusCode.Unauthorized,
+                title: "Unauthorized",
+                detail: ex.Message);
+        }
+        catch (InvalidJwtException ex)
+        {
+            await WriteProblemAsync(
+                context,
+                HttpStatusCode.Unauthorized,
+                title: "Invalid token",
                 detail: ex.Message);
         }
         catch (Exception ex)

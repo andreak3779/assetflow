@@ -49,6 +49,9 @@ public static class IdentityServiceExtensions
             .AddUserManager<UserManager<ApplicationUser>>()
             .AddRoleManager<RoleManager<ApplicationRole>>();
 
+        // P1.4: shared token-issuer service used by Login + Refresh handlers.
+        services.AddScoped<IAuthTokenIssuer, AuthTokenIssuer>();
+
         return services;
     }
 
