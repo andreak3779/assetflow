@@ -44,7 +44,12 @@ public static class IdentityServiceExtensions
                 options.Lockout.MaxFailedAccessAttempts = 5;
             })
             .AddRoles<ApplicationRole>()
-            .AddEntityFrameworkStores<AssetFlowDbContext>()
+            // P1.1: Identity stores point at AssetFlowIdentityDbContext
+            // (SQLite), not the Cosmos-backed AssetFlowDbContext. The
+            // Cosmos provider rejects Identity's ConcurrencyStamp
+            // property as a concurrency token (only _etag is allowed),
+            // so the Identity schema must live on a relational store.
+            .AddEntityFrameworkStores<AssetFlowIdentityDbContext>()
             .AddSignInManager()
             .AddUserManager<UserManager<ApplicationUser>>()
             .AddRoleManager<RoleManager<ApplicationRole>>();

@@ -1,22 +1,17 @@
 using AssetFlow.Domain.Entities;
-using AssetFlow.Infrastructure.Identity;
-using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace AssetFlow.Infrastructure.Data;
 
 /// <summary>
-/// EF Core DbContext for the AssetFlow platform. Combines the
-/// 8 domain entity sets with ASP.NET Core Identity tables.
+/// EF Core DbContext for the AssetFlow domain entities. Cosmos-backed
+/// in dev/test/prod. Identity tables live on
+/// <c>AssetFlowIdentityDbContext</c> instead — see P1.1 in the status
+/// doc for the split rationale (Cosmos provider doesn't support
+/// Identity's <c>ConcurrencyStamp</c> as a concurrency token).
 /// </summary>
-public class AssetFlowDbContext : IdentityDbContext<ApplicationUser>
+public class AssetFlowDbContext : DbContext
 {
-    // P1.4: explicit DbSet for ApplicationRole so the Identity EF role
-    // store can find it. IdentityDbContext<ApplicationUser> doesn't
-    // auto-expose role DbSets — you have to declare them yourself when
-    // using AddRoles<TRole>() with a custom role type.
-    public new DbSet<ApplicationRole> Roles => Set<ApplicationRole>();
-
     public DbSet<Asset> Assets => Set<Asset>();
     public DbSet<AssetAssignment> AssetAssignments => Set<AssetAssignment>();
     public DbSet<Category> Categories => Set<Category>();

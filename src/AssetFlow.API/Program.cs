@@ -13,12 +13,15 @@ var builder = WebApplication.CreateBuilder(args);
 // Swashbuckle). The spec is served at /openapi/v1.json in Development.
 builder.Services.AddOpenApi();
 
-// Cosmos-backed DbContext. The connection string is committed to
-// appsettings.json (local-only emulator default — see P0.0.9 in the
-// status doc) and can be overridden via env var ConnectionStrings__AssetFlowDb.
+// Cosmos-backed DbContext (domain entities). Identity tables live on a
+// separate SQLite DbContext (P1.1). Both connection strings are committed
+// to appsettings.json (local-only emulator default — see P0.0.9 in the
+// status doc) and can be overridden via env vars
+// ConnectionStrings__AssetFlowDb and ConnectionStrings__AssetFlowIdentityDb.
 builder.Services.AddInfrastructureServices(
     builder.Configuration.GetConnectionString("AssetFlowDb")
-    ?? throw new InvalidOperationException("ConnectionStrings:AssetFlowDb is not configured."));
+    ?? throw new InvalidOperationException("ConnectionStrings:AssetFlowDb is not configured."),
+    identityConnectionString: builder.Configuration.GetConnectionString("AssetFlowIdentityDb"));
 
 // P1.3: JWT bearer middleware + IJwtService + authorization policies.
 // JwtSettings is bound from the "Jwt" section in appsettings.json. The

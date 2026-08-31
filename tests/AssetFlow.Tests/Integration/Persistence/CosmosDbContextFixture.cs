@@ -86,6 +86,12 @@ public class CosmosDbContextFixture : IDisposable
         // only schema-creation path now that the EF migrations were
         // deleted in the P0.0 pivot. Per-test (not per-fixture) so each
         // test gets a fresh schema when the fixture recycles.
+        //
+        // The Cosmos provider's sync IO check fires as an exception, not
+        // a warning. We suppress the SyncNotSupported event so a sync
+        // EnsureCreated() works at test fixture time. Production code
+        // (CosmosBootstrapper) uses EnsureCreatedAsync — the suppression
+        // is scoped to the test DbContext options, not the runtime.
         ctx.Database.EnsureCreated();
         return ctx;
     }
@@ -100,6 +106,7 @@ public class CosmosDbContextFixture : IDisposable
 
         return new DbContextOptionsBuilder<AssetFlowDbContext>()
             .UseCosmos(connectionString, DatabaseName)
+            .ConfigureWarnings(w => w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.CosmosEventId.SyncNotSupported))
             .Options;
     }
 
