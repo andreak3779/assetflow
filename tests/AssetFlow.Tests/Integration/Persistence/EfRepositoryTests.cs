@@ -186,6 +186,18 @@ public class EfRepositoryTests : IClassFixture<CosmosDbContextFixture>
 
         var category = Category.Create("Dashboard Cat", "for tests");
         seedCtx.Categories.Add(category);
+
+        // P2.3: AssetIssue.ReportedByEmployeeId is an FK to Employee.
+        // Seed a real employee row so the SQLite-backed FK constraint
+        // (and the Cosmos document presence) is satisfied. On Cosmos
+        // this is a no-op document-shape check, on SQLite this is a
+        // hard constraint.
+        var reporter = Employee.Create(
+            "Dashboard",
+            "Reporter",
+            "dashboard-reporter@example.com",
+            Domain.ValueObjects.EmployeeNumber.Create("EMP-90200"));
+        seedCtx.Employees.Add(reporter);
         await seedCtx.SaveChangesAsync();
 
         var available = Asset.Create(AssetTag.Create("AST-90201"), "Avail", null, category.Id);
@@ -196,7 +208,12 @@ public class EfRepositoryTests : IClassFixture<CosmosDbContextFixture>
         await seedCtx.SaveChangesAsync();
 
         seedCtx.AssetIssues.Add(AssetIssue.Create(
-            available.Id, "tester", "Test issue", new FakeDateTimeProvider()));
+            available.Id,
+            reporter.Id,
+            "Test issue",
+            "Test issue",
+            Domain.Enums.IssuePriority.Medium,
+            new FakeDateTimeProvider()));
         await seedCtx.SaveChangesAsync();
 
         var handler = new GetDashboardSummaryHandler(CreateUnitOfWork());

@@ -21,16 +21,21 @@ public class CreateAssetIssueHandlerTests
         new CreateAssetIssueHandler(_uow, _clock);
 
     [Fact]
-    public async Task Handle_WhenAssetExists_ShouldCreateIssueInOpenStatus()
+    public async Task Handle_WhenAssetAndReporterExist_ShouldCreateIssueInOpenStatus()
     {
         // Arrange
         var asset = new AssetBuilder().Build();
         await _uow.Assets.AddAsync(asset);
 
+        var reporter = new EmployeeBuilder().Build();
+        await _uow.Employees.AddAsync(reporter);
+
         var command = new CreateAssetIssueCommand(
             AssetId: asset.Id,
-            ReportedBy: "employee-7",
-            Description: "Laptop screen flickers intermittently.");
+            ReportedByEmployeeId: reporter.Id,
+            Title: "Laptop will not power on",
+            Description: "Laptop screen flickers intermittently.",
+            Priority: IssuePriority.High);
 
         // Act
         var issueId = await CreateHandler().Handle(command, default);
@@ -40,8 +45,10 @@ public class CreateAssetIssueHandlerTests
         _uow.AssetIssues.All.Should().HaveCount(1);
         var issue = _uow.AssetIssues.All.Single();
         issue.AssetId.Should().Be(asset.Id);
-        issue.ReportedBy.Should().Be("employee-7");
+        issue.ReportedByEmployeeId.Should().Be(reporter.Id);
+        issue.Title.Should().Be("Laptop will not power on");
         issue.Description.Should().Be("Laptop screen flickers intermittently.");
+        issue.Priority.Should().Be(IssuePriority.High);
         issue.Status.Should().Be(AssetIssueStatus.Open);
         _uow.SaveChangesCallCount.Should().Be(1);
     }
@@ -49,10 +56,41 @@ public class CreateAssetIssueHandlerTests
     [Fact]
     public async Task Handle_WhenAssetNotFound_ShouldThrowKeyNotFoundExceptionAndNotSave()
     {
+        // P2.3: also requires the reporter to exist — but this test
+        // fails earlier on the asset check. Reporter is provided so we
+        // don't conflate the two errors.
+        var reporter = new EmployeeBuilder().Build();
+        await _uow.Employees.AddAsync(reporter);
+
         var command = new CreateAssetIssueCommand(
             AssetId: Guid.NewGuid(),
-            ReportedBy: "employee-7",
-            Description: "Some description");
+            ReportedByEmployeeId: reporter.Id,
+            Title: "Some title",
+            Description: "Some description that is long enough",
+            Priority: IssuePriority.Medium);
+
+        var act = async () => await CreateHandler().Handle(command, default);
+
+        await act.Should().ThrowAsync<KeyNotFoundException>();
+        _uow.SaveChangesCallCount.Should().Be(0);
+        _uow.AssetIssues.All.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Handle_WhenReporterNotFound_ShouldThrowKeyNotFoundExceptionAndNotSave()
+    {
+        // P2.3: ReportedByEmployeeId must reference an existing
+        // employee. Without this guard, the handler would happily
+        // create an issue with a dangling FK reference.
+        var asset = new AssetBuilder().Build();
+        await _uow.Assets.AddAsync(asset);
+
+        var command = new CreateAssetIssueCommand(
+            AssetId: asset.Id,
+            ReportedByEmployeeId: Guid.NewGuid(),
+            Title: "Some title",
+            Description: "Some description that is long enough",
+            Priority: IssuePriority.Medium);
 
         var act = async () => await CreateHandler().Handle(command, default);
 

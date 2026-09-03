@@ -1,3 +1,5 @@
+using AssetFlow.Domain.Enums;
+
 namespace AssetFlow.Application.Dtos;
 
 public record AssetAssignmentDto(
@@ -26,9 +28,12 @@ public record MaintenanceRecordDto(
 public record AssetIssueDto(
     Guid Id,
     Guid AssetId,
-    string ReportedBy,
+    Guid ReportedByEmployeeId,
+    string Title,
     string Description,
+    IssuePriority Priority,
     string Status,
+    string? ResolvedByUserId,
     DateTimeOffset ReportedAt,
     DateTimeOffset? ResolvedAt,
     DateTimeOffset? ClosedAt,

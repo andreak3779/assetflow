@@ -36,8 +36,17 @@ public class GetIssuesHandler : IRequestHandler<GetIssuesQuery, PagedResultDto<A
 
         var items = issues
             .Select(i => new AssetIssueDto(
-                i.Id, i.AssetId, i.ReportedBy, i.Description,
-                i.Status.ToString(), i.ReportedAt, i.ResolvedAt, i.ClosedAt,
+                i.Id,
+                i.AssetId,
+                i.ReportedByEmployeeId,
+                i.Title,
+                i.Description,
+                i.Priority,
+                i.Status.ToString(),
+                i.ResolvedByUserId,
+                i.ReportedAt,
+                i.ResolvedAt,
+                i.ClosedAt,
                 i.ResolutionNotes))
             .ToList();
 

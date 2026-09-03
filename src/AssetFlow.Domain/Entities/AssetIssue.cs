@@ -8,10 +8,38 @@ public class AssetIssue
 {
     public Guid Id { get; private set; }
     public Guid AssetId { get; private set; }
-    public string ReportedBy { get; private set; } = string.Empty;
+    /// <summary>
+    /// FK to the <see cref="Employee"/> who filed the issue. Replaces
+    /// the old <c>ReportedBy : string</c> (P2.3) — a string was
+    /// ambiguous (user id? display name? both?) and couldn't be joined
+    /// back to an employee row. Required: every issue must be filed
+    /// by a known employee.
+    /// </summary>
+    public Guid ReportedByEmployeeId { get; private set; }
+    /// <summary>
+    /// Short summary of the issue, distinct from the longer
+    /// <see cref="Description"/>. Required and bounded to 200 chars
+    /// at the validator level (P2.3 / plan's "Domain Model" table).
+    /// </summary>
+    public string Title { get; private set; } = string.Empty;
     public string Description { get; private set; } = string.Empty;
+    /// <summary>
+    /// Severity at the time of filing. Independent of
+    /// <see cref="Status"/>: a <c>Critical</c> issue can still be
+    /// <c>Closed</c>, and a <c>Low</c> issue can be <c>InProgress</c>.
+    /// Drives queue ordering and SLA reporting.
+    /// </summary>
+    public IssuePriority Priority { get; private set; }
     public AssetIssueStatus Status { get; private set; }
     public DateTimeOffset ReportedAt { get; private set; }
+    /// <summary>
+    /// Identity id of the <see cref="ApplicationUser"/> who resolved
+    /// the issue (P2.3 / audit trail). Set on <see cref="Resolve"/>;
+    /// null until then. Identity id rather than FK because Identity
+    /// rows live on the SQLite context (P1.1 split) and we don't want
+    /// a cross-context FK.
+    /// </summary>
+    public string? ResolvedByUserId { get; private set; }
     public DateTimeOffset? ResolvedAt { get; private set; }
     public DateTimeOffset? ClosedAt { get; private set; }
     public string? ResolutionNotes { get; private set; }
@@ -20,25 +48,47 @@ public class AssetIssue
 
     private AssetIssue(
         Guid assetId,
-        string reportedBy,
+        Guid reportedByEmployeeId,
+        string title,
         string description,
+        IssuePriority priority,
         IDateTimeProvider dateTimeProvider)
     {
         Id = Guid.NewGuid();
         AssetId = assetId;
-        ReportedBy = reportedBy;
+        ReportedByEmployeeId = reportedByEmployeeId;
+        Title = title;
         Description = description;
+        Priority = priority;
         Status = AssetIssueStatus.Open;
         ReportedAt = dateTimeProvider.UtcNow;
     }
 
+    /// <summary>
+    /// Files a new issue. Validates that <paramref name="title"/> is
+    /// non-empty and <paramref name="reportedByEmployeeId"/> is a real
+    /// Guid (not <see cref="Guid.Empty"/>) — both are also enforced at
+    /// the validator layer so the boundary surfaces a 400 before this
+    /// is reached, but the entity defends itself for direct callers
+    /// (tests, future internal callers).
+    /// </summary>
     public static AssetIssue Create(
         Guid assetId,
-        string reportedBy,
+        Guid reportedByEmployeeId,
+        string title,
         string description,
+        IssuePriority priority,
         IDateTimeProvider dateTimeProvider)
     {
-        return new AssetIssue(assetId, reportedBy, description, dateTimeProvider);
+        if (string.IsNullOrWhiteSpace(title))
+            throw new ArgumentException("Title cannot be null or empty.", nameof(title));
+        if (reportedByEmployeeId == Guid.Empty)
+            throw new ArgumentException(
+                "ReportedByEmployeeId must be a non-empty Guid.",
+                nameof(reportedByEmployeeId));
+
+        return new AssetIssue(
+            assetId, reportedByEmployeeId, title, description, priority, dateTimeProvider);
     }
 
     public void StartProgress()
@@ -50,7 +100,14 @@ public class AssetIssue
         Status = AssetIssueStatus.InProgress;
     }
 
-    public void Resolve(IDateTimeProvider dateTimeProvider, string resolutionNotes)
+    /// <summary>
+    /// Transitions the issue to <c>Resolved</c>. Records
+    /// <paramref name="resolvedByUserId"/> for the audit trail
+    /// (P2.3). The handler resolves the id from
+    /// <c>IUserContext.RequireUserId()</c> so the entity never has to
+    /// know about HTTP.
+    /// </summary>
+    public void Resolve(IDateTimeProvider dateTimeProvider, string resolutionNotes, string resolvedByUserId)
     {
         if (Status != AssetIssueStatus.InProgress)
             throw new InvalidStatusTransitionException(
@@ -58,6 +115,7 @@ public class AssetIssue
 
         Status = AssetIssueStatus.Resolved;
         ResolvedAt = dateTimeProvider.UtcNow;
+        ResolvedByUserId = resolvedByUserId;
         ResolutionNotes = resolutionNotes;
     }
 

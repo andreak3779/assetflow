@@ -32,6 +32,13 @@ public class AssetFlowIdentityDbContext : IdentityDbContext<ApplicationUser>
     {
     }
 
+    // Shadow the base IdentityDbContext's `IdentityRole` DbSet with the
+    // concrete `ApplicationRole` so that `RoleManager<ApplicationRole>`
+    // can resolve a DbSet from the model. The base class registers
+    // `Roles` as `DbSet<IdentityRole>` which doesn't see `ApplicationRole`
+    // in the model — this `new` declaration narrows the type.
+    public new DbSet<ApplicationRole> Roles => Set<ApplicationRole>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);

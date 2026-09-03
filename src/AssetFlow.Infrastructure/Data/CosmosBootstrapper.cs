@@ -1,3 +1,4 @@
+using AssetFlow.Infrastructure.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,6 +20,12 @@ namespace AssetFlow.Infrastructure.Data;
 ///
 /// P0.0.6 (the reference-data seed) is owned by a separate
 /// <c>SeedDataHostedService</c> and is intentionally NOT here.
+///
+/// P1.1 split: the Identity tables (AspNetUsers, AspNetRoles, etc.)
+/// live on a separate <see cref="AssetFlowIdentityDbContext"/> against
+/// SQLite. The Cosmos provider doesn't support Identity, so this
+/// bootstrapper creates both schemas on startup — domain on Cosmos (or
+/// SQLite fallback) and Identity on SQLite unconditionally.
 /// </summary>
 public class CosmosBootstrapper : IHostedService
 {
@@ -34,8 +41,25 @@ public class CosmosBootstrapper : IHostedService
     public async Task StartAsync(CancellationToken cancellationToken)
     {
         using var scope = _services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<AssetFlowDbContext>();
 
+        // Domain schema (Cosmos or SQLite fallback).
+        var db = scope.ServiceProvider.GetRequiredService<AssetFlowDbContext>();
+        await EnsureDomainSchemaAsync(db, cancellationToken);
+
+        // Identity schema (SQLite only — Cosmos provider doesn't support
+        // ASP.NET Core Identity's table shape). EnsureCreated is a no-op
+        // when the tables already exist, so this is safe on every boot.
+        var identityDb = scope.ServiceProvider.GetRequiredService<AssetFlowIdentityDbContext>();
+        await identityDb.Database.EnsureCreatedAsync(cancellationToken);
+        _logger.LogInformation(
+            "Identity: schema ensured ({Provider}).",
+            identityDb.Database.ProviderName);
+    }
+
+    private async Task EnsureDomainSchemaAsync(
+        AssetFlowDbContext db,
+        CancellationToken cancellationToken)
+    {
         var providerName = db.Database.ProviderName ?? string.Empty;
         var isCosmos = providerName.Contains("Cosmos", StringComparison.OrdinalIgnoreCase);
 

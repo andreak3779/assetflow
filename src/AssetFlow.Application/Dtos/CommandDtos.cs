@@ -1,5 +1,7 @@
 namespace AssetFlow.Application.Dtos;
 
+using AssetFlow.Domain.Enums;
+
 public record ReturnAssetDto(
     Guid AssetId,
     string ReturnedByUserId);
@@ -16,8 +18,10 @@ public record CompleteMaintenanceDto(
 
 public record CreateAssetIssueDto(
     Guid AssetId,
-    string ReportedBy,
-    string Description);
+    Guid ReportedByEmployeeId,
+    string Title,
+    string Description,
+    IssuePriority Priority);
 
 public record UpdateIssueStatusDto(
     Guid IssueId,

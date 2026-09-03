@@ -9,18 +9,24 @@ namespace AssetFlow.Application.Handlers;
 /// <summary>
 /// Transitions an <c>AssetIssue</c> through its lifecycle:
 /// <c>Open</c> -> <c>InProgress</c> -> <c>Resolved</c> -> <c>Closed</c>.
-/// Resolving requires non-empty resolution notes; domain entities enforce
-/// the state-transition rules themselves.
+/// Resolving requires non-empty resolution notes and stamps the current
+/// user as <c>ResolvedByUserId</c> (P2.3 audit trail). Domain entities
+/// enforce the state-transition rules themselves.
 /// </summary>
 public class UpdateIssueStatusHandler : IRequestHandler<UpdateIssueStatusCommand, Guid>
 {
     private readonly IUnitOfWork _uow;
     private readonly IDateTimeProvider _clock;
+    private readonly IUserContext _userContext;
 
-    public UpdateIssueStatusHandler(IUnitOfWork uow, IDateTimeProvider clock)
+    public UpdateIssueStatusHandler(
+        IUnitOfWork uow,
+        IDateTimeProvider clock,
+        IUserContext userContext)
     {
         _uow = uow;
         _clock = clock;
+        _userContext = userContext;
     }
 
     public async Task<Guid> Handle(UpdateIssueStatusCommand request, CancellationToken cancellationToken)
@@ -40,7 +46,16 @@ public class UpdateIssueStatusHandler : IRequestHandler<UpdateIssueStatusCommand
                     throw new ArgumentException(
                         "Resolution notes are required when resolving an issue.",
                         nameof(request.ResolutionNotes));
-                issue.Resolve(_clock, request.ResolutionNotes);
+                // P2.3: Resolve records who resolved the issue. The
+                // IUserContext.RequireUserId() call is the P1.5 hard
+                // requirement — the controller's [Authorize] attribute
+                // guarantees an authenticated principal, but the handler
+                // re-checks defensively in case the attribute is ever
+                // forgotten.
+                issue.Resolve(
+                    _clock,
+                    request.ResolutionNotes,
+                    _userContext.RequireUserId());
                 break;
 
             case AssetIssueStatus.Closed:

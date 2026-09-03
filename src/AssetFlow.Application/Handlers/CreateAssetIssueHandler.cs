@@ -29,10 +29,22 @@ public class CreateAssetIssueHandler : IRequestHandler<CreateAssetIssueCommand, 
         if (assetExists is null)
             throw new KeyNotFoundException($"Asset {request.AssetId} not found.");
 
+        // Reporter employee must exist — the FK is enforced on the
+        // SQLite fallback and (naturally) on Cosmos via document
+        // presence. Surfacing this as a 404 keeps the contract
+        // consistent with the missing-asset case above.
+        var reporterExists = await _uow.Employees
+            .GetByIdAsync(request.ReportedByEmployeeId, cancellationToken);
+        if (reporterExists is null)
+            throw new KeyNotFoundException(
+                $"Employee {request.ReportedByEmployeeId} not found.");
+
         var issue = AssetIssue.Create(
             request.AssetId,
-            request.ReportedBy,
+            request.ReportedByEmployeeId,
+            request.Title,
             request.Description,
+            request.Priority,
             _clock);
 
         await _uow.AssetIssues.AddAsync(issue, cancellationToken);

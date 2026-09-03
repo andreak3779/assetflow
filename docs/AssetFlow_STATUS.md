@@ -11,18 +11,18 @@
 | Phase | Scope | Plan status | Code reality | % |
 |---|---|---|---|---|
 | 0 | Foundation & Setup | Planned | **Mostly done** (solution, projects, deps, Angular scaffold, README, `.gitignore`) | ~85% |
-| 1 | Domain Layer | Planned | **Done** — all entities, VOs, exceptions, interfaces, builders exist and match the plan's "Domain Model" table field-for-field after B1. Enums (`UserRole`, `MaintenanceType`, `IssuePriority`) all in place with regression net. | ~100% |
-| 2 | Application Layer | Planned | **Substantially done** — DTOs, commands, queries, handlers, validators, pipeline behaviour all in place. B1 added the `GetTeamAssignmentsHandler` (P2.5). P3 reporting endpoints, P4 Angular foundation, P5 Angular completion still outstanding. | ~92% |
-| 3 | Infrastructure Layer | Planned | **Cosmos pivot complete.** DbContext, configurations, repositories, hosted services (bootstrap + seed) all in place. Persistence runs against Cosmos DB Emulator with SQLite fallback. B1 added org-structure FKs (Department.ManagerId, Employee.DepartmentId + ManagerId self-ref) + the seed now wires manager-employee relationships. P1.1 Identity split still outstanding (blocks the live emulator sanity sweep). | ~92% |
-| 4 | API Layer | Planned | **Substantially done** — `AssetsController`, `AuthController`, and read-only lookup controllers (Vendors/Categories/Departments/Employees) are wired with `[Authorize]` + JWT bearer. Exception middleware maps `DomainException` → 409, `ValidationException` → 400, etc. 4 API integration tests are skipped on the live emulator because of the P0.0.2 / P1.1 Identity-on-Cosmos issue. Outstanding: `AssignmentsController`, `MaintenanceController`, `IssuesController`, `ReportsController`, `DashboardController` (P3). | ~70% |
+| 1 | Domain Layer | Planned | **Substantially done** — all entities, VOs, exceptions, interfaces, builders exist | ~95% |
+| 2 | Application Layer | Planned | **Substantially done** — DTOs, commands, queries, handlers, validators, pipeline behaviour all in place | ~90% |
+| 3 | Infrastructure Layer | Planned | **Cosmos pivot complete.** DbContext, configurations, repositories, hosted services (bootstrap + seed) all in place. Persistence runs against Cosmos DB Emulator with SQLite fallback. Only `IJwtService` (deferred to Phase 4 / P1) and the Identity split (P1.1) remain. | ~90% |
+| 4 | API Layer | Planned | **Not done** — `Program.cs` wires DI and runs `Migrate()`, but **no controllers, no auth, no exception middleware** | ~10% |
 | 5 | Angular Frontend | Planned | **Skeleton only** — `app.ts` shell, router + NgRx providers wired, **no features, no auth, no components, no specs** | ~5% |
 | 6 | Unit & Integration Tests | Planned | **Mostly done on backend** — domain + handler + validator + integration tests present and passing pattern. **No controller tests (no controllers). No Angular tests.** | ~60% |
-| 7 | CI/CD | Planned | **De-scoped** — per project decision (each GitHub Actions run is an additional expense), CI/CD is intentionally out of scope. No `.github/workflows/` will be added. | N/A |
+| 7 | CI/CD | Planned | **Not started** — no `.github/workflows/`. **Triggers are `workflow_dispatch` only** (manual run) per project decision — PRs do not auto-validate | 0% |
 | 8 | README & Polish | Planned | **Mostly done** — README has stack table + badges + branching strategy. No architecture diagram, no live demo link, no screenshots. | ~50% |
 
-**Overall: backend ~75% of the plan, frontend ~5%, prod deploy N/A (portfolio app — runs against Cosmos DB Emulator in Docker locally).** B1 closed P2.2 + P2.5 (entity-shape reconciliation + team-assignments feature, +19 tests). The live-emulator sanity sweep is blocked by the pre-existing P0.0.2 / P1.1 Identity-on-Cosmos limitation; in-memory fakes prove the B1 changes work, but the Cosmos-specific DateOnly round-trip + self-ref FK aren't end-to-end exercised. Next: P2.3 + P2.4 (AssetIssue + MaintenanceRecord extensions), then P3 (reporting endpoints).
+**Overall: backend ~55% of the plan, frontend ~5%, prod deploy N/A (portfolio app — runs against Cosmos DB Emulator in Docker locally).** P0.0.6 + P0.0.7 close out the Cosmos pivot; next is P1 (Auth + RBAC + JWT), the largest remaining backend chunk.
 
-**Note:** `dotnet run` against the emulator currently fails to start the API host because of the P0.0.2 / P1.1 Identity-on-Cosmos `ConcurrencyStamp` issue. The unit-test suite (226/226) runs without the emulator. The integration-test suite is blocked on the same Identity issue and is acknowledged in the status doc as deferred to P1.1.
+A working "hello world" can boot the API host (`dotnet run` in `src/AssetFlow.API`), but **no HTTP endpoint is reachable** and **nothing in Angular renders beyond the header**.
 
 ---
 
@@ -222,19 +222,17 @@ These need to be fixed regardless of which phase we pick up next.
 
 ### P2 — Close the data-model gaps (Phase 1 / 3 reconciliation)
 **Goal:** bring the domain model in line with the plan and remove the technical-debt exceptions above.
-- P2.1 ✅ Enums: `UserRole` landed in P1.1 (`8e5bf43`); `MaintenanceType` + `IssuePriority` landed in `4975469` with `EnumCoverageTests` regression net (5 tests). Entity-shape integration deferred to P2.3 / P2.4.
-- P2.2 ✅ Landed in five commits (B1 step 1–4): `03f24ec`, `266228e`, `b40f9a5`, `579d27f`. Extended `Asset` with `Description`, `PurchaseCost`, `WarrantyExpiry : DateOnly?` (renamed from `WarrantyExpiresAt : DateTimeOffset?` with explicit EF round-trip conversion). Extended `AssetAssignment` with `Notes : string?` (append-only). Extended `Department` with `ManagerId : Guid?` + `SetManager(...)`. Extended `Employee` with `DepartmentId : Guid?` + `ManagerId : Guid?` (self-ref, with domain-layer self-management rejection in both `Create(...)` and `SetManager(...)`). Validator rules reject `Guid.Empty` on optional FKs. `DepartmentId` on employees has no public setter today — a deliberate follow-up noted in the seed.
-- P2.3 ⏭ Extend `AssetIssue` with `Title`, `Priority`, `ReportedByEmployeeId` (Guid FK); update `AssetIssueConfiguration`, add migration. **B2 in the Pass B plan (`docs/AssetFlow_Pass_B_Plan.md`).**
-- P2.4 ⏭ Extend `MaintenanceRecord` with `Type`, `Title`, `ScheduledDate`, `CompletedDate`, `Cost`, `LoggedByUserId`, `VendorId`; update `MaintenanceRecordConfiguration`, add migration. Also adds `MaintenanceStatus.InProgress` and the `MaintenanceRecord.InProgress()` state-machine transition (audit item #4). **B3 in the Pass B plan.**
-- P2.5 ✅ Landed with P2.2 in commit `d93dac8`: `IEmployeeRepository.GetDirectReportsAsync(managerId)` + `IAssetAssignmentRepository.GetActiveByEmployeeIdsAsync(...)` + `GetTeamAssignmentsQuery` + `GetTeamAssignmentsHandler`. Authorization: Admin-only until P1.1 wires `ApplicationUser.EmployeeId` linking; message names the dependency. 4 new unit tests cover the auth + happy-path + filter cases. Seed wired two-pass (Bob manages Engineering + Alice; Carlos manages Operations + Diana).
-- P2.6 ✅ Already closed: `AssetStatus` enum is `Available, Assigned, UnderMaintenance, Retired, Disposed` — no `Return` value. Closed when the dead value was removed (commit predates the bug-tracker entry).
-- P2.7 ✅ Already closed: bug #9 fix renamed `Employee.EmployeeID` → `Employee.Id` (C# idiom). Entity, configuration, repository, fake, handler, and tests all updated.
-- P2.8 ✅ Already closed: bug #8 fix added `DomainException` base + `AssignmentAlreadyReturnedException`; `AssetAssignment.Return` now throws it.
-- P2.9 ✅ Already closed: seed landed as `SeedDataHostedService` in P0.0.6 (`8571f93`). Categories, vendors, departments, employees, assets seeded; 1 active assignment (not 2, since the seed runs against an empty DB and the second assignment would have nothing to attach to). Users deferred to P1.1 alongside the Identity split.
+- P2.1 Add `MaintenanceType`, `IssuePriority`, `UserRole` enums
+- P2.2 Extend `Employee` with `DepartmentId` + `ManagerId` (self-ref), add `Department.ManagerId`, update `EmployeeConfiguration` (self-ref `Restrict`), add migration `AddEmployeeOrgStructure`
+- P2.3 Extend `AssetIssue` with `Title`, `Priority`, `ReportedByEmployeeId` (Guid FK); update `AssetIssueConfiguration`, add migration
+- P2.4 Extend `MaintenanceRecord` with `Type`, `Title`, `ScheduledDate`, `CompletedDate`, `Cost`, `LoggedByUserId`, `VendorId`; update `MaintenanceRecordConfiguration`, add migration
+- P2.5 Add `IEmployeeRepository.GetDirectReportsAsync(managerId)` + handler (`GetTeamAssignmentsHandler`)
+- P2.6 Remove `AssetStatus.Return` enum value + migration that introduced it
+- P2.7 Rename `Employee.EmployeeID` → `Employee.Id`
+- P2.8 Replace `InvalidOperationException` in `AssetAssignment.Return` with a domain exception
+- P2.9 Seed reference data migration (categories, vendors, departments, 4 users, 4 employees, 5 assets, 2 assignments)
 
-**Done when:** P2.3 + P2.4 land and the domain entities field-for-field match the plan's "Domain Model" table.
-
-**Live-emulator sanity sweep (B4):** blocked. The pre-existing P0.0.2 / P1.1 limitation (`ApplicationUser.ConcurrencyStamp` is not a valid Cosmos concurrency token) prevents `dotnet run` from starting against the emulator. The B1 unit tests cover the new shapes via the in-memory fakes; the EF configuration changes (DateOnly conversion, self-ref FK) are type-checked at build time but not exercised end-to-end. The full B4 sweep moves forward once P1.1 lands the Identity split or another workaround is in place.
+**Done when:** plan's "Domain Model" table matches the C# entities field-for-field, and `dotnet ef migrations script` produces a clean schema diff.
 
 ### P3 — Reporting endpoints (Phase 4 close-out)
 - P3.1 `ReportsController`: `GET /api/reports/assets-by-status`, `GET /api/reports/assignments-by-department`, `GET /api/reports/warranty-expiring`
@@ -280,14 +278,14 @@ These need to be fixed regardless of which phase we pick up next.
 |---|---|---|
 | **P0.0 — Cosmos pivot** | ✅ done | All 10 items complete (P0.0.6 SeedData in `8571f93`; P0.0.7 GroupBy rewrite in this commit) |
 | P0 — API trunk | ✅ done | All 8 items complete; 4 controller integration tests green |
-| P1 — Auth + RBAC | ✅ done | All 6 items complete (P1.1 `8e5bf43`, P1.2 `f7837ba`, P1.3 `c8ea85d`, P1.4 `98e9c89`, P1.5+P1.6 `c0deca0`) |
-| **P2 — Data-model reconciliation** | 🟡 ~75% done | P2.1, P2.2, P2.5 closed in B1 (5 commits `03f24ec`–`d93dac8`, +19 tests). P2.3 + P2.4 still outstanding. The live-emulator sanity sweep (B4) is blocked by the P1.1 Identity split. |
+| P1 — Auth + RBAC | 2 | JWT + Identity is the largest single chunk of remaining backend work |
+| P2 — Data-model reconciliation | 1.5 | mostly migrations + entity extensions, with regression risk on existing handlers |
 | P3 — Reporting + paging + remaining controller tests | 1 | |
 | P4 — Angular foundation | 3 | Auth, shell, dashboard, assets feature |
 | P5 — Angular completion | 3 | Remaining features + shared components + coverage |
-| P6 — CI/CD | ✅ removed from scope | Per project decision: each GH Actions run is an extra cost. CI/CD is intentionally de-scoped. |
+| P6 — CI/CD (manual triggers, build-only CD, no deploy) | 0.5 | `workflow_dispatch` for both; documented in README |
 | P7 — Polish | 0.5 | |
-| **Total remaining** | **~7.5 days (~1.5 weeks)** | Down from 12.5 — P1 fully closed (saves 2 days), P2 mostly closed (saves ~1 day), P6 de-scoped (saves 0.5 days) |
+| **Total remaining** | **~12.5 days (~2.5 weeks)** | Down from 15 — P0.0 fully closed (saves ~2 days), P0 trunk closed (saves ~1.5 days) |
 
 ---
 
@@ -297,6 +295,6 @@ These need to be fixed regardless of which phase we pick up next.
 2. If a bug is discovered that affects a future priority, add it to Section 3 and reference its number from Section 4 (e.g. "Fix bugs #1–#4 as part of P0.7").
 3. Every Friday, re-rank Section 4 if priorities shifted, and re-estimate Section 5.
 4. Keep this file in the same commit as the code change it describes whenever practical — the status doc should never lie about the code that's in `main`.
-5. ~~**Workflow trigger rule:** CI and CD run **only** on manual `workflow_dispatch`.~~ CI/CD is de-scoped per project decision. Local validation: `dotnet test` must be green before any PR merge. No GitHub Actions workflow is configured.
+5. **Workflow trigger rule:** CI and CD run **only** on manual `workflow_dispatch`. Before merging any PR, manually trigger CI on the PR branch (Actions → CI → Run workflow → ref = PR branch). Before any production deploy, manually trigger CD with `environment=production` and `ref=main`. Log successful runs in `docs/RUNLOG.md` (a new file) with date, ref, and outcome.
 
-Last reviewed against: commit `d93dac8` on branch `main` (HEAD as of this session).
+Last reviewed against: commit on branch `develop` (HEAD as of this session).
