@@ -1,6 +1,8 @@
 using AssetFlow.Application.Abstractions;
 using AssetFlow.Domain.Entities;
 using AssetFlow.Infrastructure.Data;
+using AssetFlow.Infrastructure.Identity;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace AssetFlow.Infrastructure.Repositories;
@@ -8,8 +10,13 @@ namespace AssetFlow.Infrastructure.Repositories;
 public class EmployeeRepository : IEmployeeRepository
 {
     private readonly AssetFlowDbContext _db;
+    private readonly UserManager<ApplicationUser> _userManager;
 
-    public EmployeeRepository(AssetFlowDbContext db) => _db = db;
+    public EmployeeRepository(AssetFlowDbContext db, UserManager<ApplicationUser> userManager)
+    {
+        _db = db;
+        _userManager = userManager;
+    }
 
     public async Task<Employee?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
         => await _db.Employees.FirstOrDefaultAsync(e => e.Id == id, cancellationToken);
@@ -52,6 +59,22 @@ public class EmployeeRepository : IEmployeeRepository
         for (var i = 0; i < deptIds.Count; i++)
             result[deptIds[i]] = counts[i];
         return result;
+    }
+
+    public async Task<Employee?> GetByUserIdAsync(
+        string userId, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrEmpty(userId)) return null;
+
+        // P3.2: cross-store lookup. ApplicationUser lives on the Identity
+        // DbContext (SQLite per P1.1 split); Employee lives on the
+        // domain DbContext (Cosmos). The link is ApplicationUser.EmployeeId.
+        var user = await _userManager.FindByIdAsync(userId);
+        if (user is null || !user.EmployeeId.HasValue)
+            return null;
+
+        return await _db.Employees
+            .FirstOrDefaultAsync(e => e.Id == user.EmployeeId.Value, cancellationToken);
     }
 
     public async Task AddAsync(Employee employee, CancellationToken cancellationToken = default)

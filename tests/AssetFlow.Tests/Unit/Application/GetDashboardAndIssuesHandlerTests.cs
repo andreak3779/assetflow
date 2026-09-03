@@ -16,13 +16,15 @@ namespace AssetFlow.Tests.Unit.Application;
 public class GetDashboardSummaryHandlerTests
 {
     private readonly FakeUnitOfWork _uow = new();
+    private readonly FakeUserContext _userContext = new();
 
     private GetDashboardSummaryHandler CreateHandler() =>
-        new(_uow);
+        new(_uow, _userContext);
 
     [Fact]
     public async Task Handle_WhenNoAssets_ShouldReturnZeroSummary()
     {
+        // P3.2: Default FakeUserContext is Admin, so scope = "all".
         var result = await CreateHandler().Handle(new GetDashboardSummaryQuery(), default);
 
         result.TotalAssets.Should().Be(0);
@@ -31,6 +33,7 @@ public class GetDashboardSummaryHandlerTests
         result.UnderMaintenanceAssets.Should().Be(0);
         result.ActiveIssues.Should().Be(0);
         result.ActiveAssignments.Should().Be(0);
+        result.Scope.Should().Be("all");
     }
 
     [Fact]

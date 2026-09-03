@@ -1,5 +1,7 @@
 using AssetFlow.Application.Abstractions;
 using AssetFlow.Infrastructure.Data;
+using AssetFlow.Infrastructure.Identity;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace AssetFlow.Infrastructure.Repositories;
@@ -13,12 +15,14 @@ public class UnitOfWork : IUnitOfWork
 {
     private readonly AssetFlowDbContext _dbContext;
 
-    public UnitOfWork(AssetFlowDbContext dbContext)
+    public UnitOfWork(AssetFlowDbContext dbContext, UserManager<ApplicationUser> userManager)
     {
         _dbContext = dbContext;
         Assets = new AssetRepository(_dbContext);
         AssetAssignments = new AssetAssignmentRepository(_dbContext);
-        Employees = new EmployeeRepository(_dbContext);
+        // P3.2: EmployeeRepository resolves ApplicationUser.EmployeeId
+        // (Identity) -> Employee.Id (Cosmos) — needs UserManager.
+        Employees = new EmployeeRepository(_dbContext, userManager);
         Vendors = new VendorRepository(_dbContext);
         Categories = new CategoryRepository(_dbContext);
         Departments = new DepartmentRepository(_dbContext);

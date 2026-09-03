@@ -7,9 +7,11 @@ using AssetFlow.Domain.Entities;
 using AssetFlow.Domain.Enums;
 using AssetFlow.Domain.ValueObjects;
 using AssetFlow.Infrastructure.Data;
+using AssetFlow.Infrastructure.Identity;
 using AssetFlow.Infrastructure.Repositories;
 using AssetFlow.Tests.Fakes;
 using FluentAssertions;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace AssetFlow.Tests.Integration.Persistence;
@@ -216,19 +218,45 @@ public class EfRepositoryTests : IClassFixture<CosmosDbContextFixture>
             new FakeDateTimeProvider()));
         await seedCtx.SaveChangesAsync();
 
-        var handler = new GetDashboardSummaryHandler(CreateUnitOfWork());
+        var handler = new GetDashboardSummaryHandler(CreateUnitOfWork(), new FakeUserContext());
         var summary = await handler.Handle(new GetDashboardSummaryQuery(), default);
 
         summary.AvailableAssets.Should().BeGreaterThanOrEqualTo(1);
         summary.AssignedAssets.Should().BeGreaterThanOrEqualTo(1);
         summary.ActiveIssues.Should().BeGreaterThanOrEqualTo(1);
+        summary.Scope.Should().Be("all");
     }
 
     private IUnitOfWork CreateUnitOfWork()
     {
         // Wrap a fresh context so the test's reads reflect what the
         // handler actually wrote (they share the change tracker).
+        // P3.2: EmployeeRepository now needs UserManager to resolve
+        // ApplicationUser.EmployeeId -> Employee.Id. The integration
+        // test doesn't exercise GetByUserIdAsync (the FakeUserContext
+        // is Admin, which takes the unscoped path) so we pass a no-op
+        // UserManager backed by a fresh in-memory Identity context.
         var ctx = _fixture.CreateContext();
-        return new UnitOfWork(ctx);
+        var userManager = BuildTestUserManager();
+        return new UnitOfWork(ctx, userManager);
+    }
+
+    /// <summary>
+    /// P3.2: builds a <c>UserManager&lt;ApplicationUser&gt;</c> backed by a
+    /// fresh in-memory SQLite Identity context. We never call
+    /// FindByIdAsync on this manager in the integration test (Admin
+    /// role takes the unscoped path), but the
+    /// <see cref="EmployeeRepository"/> constructor requires the
+    /// dependency to be non-null.
+    /// </summary>
+    private static Microsoft.AspNetCore.Identity.UserManager<AssetFlow.Infrastructure.Identity.ApplicationUser> BuildTestUserManager()
+    {
+        var identityOptions = new Microsoft.EntityFrameworkCore.DbContextOptionsBuilder<AssetFlow.Infrastructure.Identity.AssetFlowIdentityDbContext>()
+            .UseInMemoryDatabase($"AssetFlow-Identity-Tests-{Guid.NewGuid():N}")
+            .Options;
+        var identityCtx = new AssetFlow.Infrastructure.Identity.AssetFlowIdentityDbContext(identityOptions);
+        var store = new Microsoft.AspNetCore.Identity.EntityFrameworkCore.UserStore<AssetFlow.Infrastructure.Identity.ApplicationUser>(identityCtx);
+        return new Microsoft.AspNetCore.Identity.UserManager<AssetFlow.Infrastructure.Identity.ApplicationUser>(
+            store, null!, null!, null!, null!, null!, null!, null!, null!);
     }
 }

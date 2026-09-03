@@ -41,4 +41,14 @@ public record DashboardSummaryDto(
     /// misleading because it counted InProgress too).
     /// </summary>
     int ActiveIssues,
-    int ActiveAssignments);
+    int ActiveAssignments,
+    /// <summary>
+    /// P3.2: which slice of the data the handler used. <c>"all"</c>
+    /// for Admin/Auditor (no filter), <c>"team"</c> for Manager
+    /// (filtered to direct reports + their assets/issues/assignments),
+    /// <c>"self"</c> for Employee (own assignments and issues only),
+    /// <c>"unknown"</c> when the caller couldn't be resolved to an
+    /// Employee (no <c>ApplicationUser.EmployeeId</c> link). The UI
+    /// renders the value as the page header subtitle.
+    /// </summary>
+    string Scope);

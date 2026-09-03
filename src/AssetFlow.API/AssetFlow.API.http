@@ -166,6 +166,16 @@ Accept: application/json
 
 ###
 
+### --- Dashboard: summary (P3.2) ---
+# Role-scoped summary stats. The 'Scope' field tells the UI which
+# slice was used: 'all' (Admin/Auditor), 'team' (Manager, direct
+# reports only), 'self' (Employee, own data), or 'unknown'
+# (authenticated but no Employee link). Any signed-in user can call.
+GET {{AssetFlow.API_HostAddress}}/api/dashboard/summary
+Accept: application/json
+
+###
+
 ### --- OpenAPI spec (Development only) ---
 
 GET {{AssetFlow.API_HostAddress}}/openapi/v1.json

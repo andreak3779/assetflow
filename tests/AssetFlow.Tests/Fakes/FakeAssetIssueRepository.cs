@@ -65,6 +65,17 @@ public class FakeAssetIssueRepository : IAssetIssueRepository
             i.Status != AssetIssueStatus.Closed &&
             i.Status != AssetIssueStatus.Resolved));
 
+    public Task<int> GetActiveCountByReporterIdsAsync(
+        IReadOnlyCollection<Guid> reporterIds, CancellationToken cancellationToken = default)
+    {
+        if (reporterIds.Count == 0) return Task.FromResult(0);
+        var set = reporterIds.ToHashSet();
+        return Task.FromResult(_store.Count(i =>
+            i.Status != AssetIssueStatus.Closed &&
+            i.Status != AssetIssueStatus.Resolved &&
+            set.Contains(i.ReportedByEmployeeId)));
+    }
+
     public Task AddAsync(AssetIssue issue, CancellationToken cancellationToken = default)
     {
         _store.Add(issue);

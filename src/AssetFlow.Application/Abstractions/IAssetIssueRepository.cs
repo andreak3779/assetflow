@@ -46,6 +46,14 @@ public interface IAssetIssueRepository
     /// filter behaviour — the old name suggested it only counted <c>Open</c>.
     /// </summary>
     Task<int> GetActiveCountAsync(CancellationToken cancellationToken = default);
+    /// <summary>
+    /// P3.2: counts <c>Open</c> or <c>InProgress</c> issues whose
+    /// <c>ReportedByEmployeeId</c> is in <paramref name="reporterIds"/>.
+    /// Used by the dashboard handler's role-scoped path (Manager's
+    /// "team" scope, Employee's "self" scope).
+    /// </summary>
+    Task<int> GetActiveCountByReporterIdsAsync(
+        IReadOnlyCollection<Guid> reporterIds, CancellationToken cancellationToken = default);
     Task AddAsync(AssetIssue issue, CancellationToken cancellationToken = default);
     void Update(AssetIssue issue);
 }

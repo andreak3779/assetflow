@@ -78,6 +78,17 @@ public class AssetIssueRepository : IAssetIssueRepository
               && i.Status != AssetIssueStatus.Resolved,
             cancellationToken);
 
+    public Task<int> GetActiveCountByReporterIdsAsync(
+        IReadOnlyCollection<Guid> reporterIds, CancellationToken cancellationToken = default)
+    {
+        if (reporterIds.Count == 0) return Task.FromResult(0);
+        return _db.AssetIssues.CountAsync(
+            i => i.Status != AssetIssueStatus.Closed
+              && i.Status != AssetIssueStatus.Resolved
+              && reporterIds.Contains(i.ReportedByEmployeeId),
+            cancellationToken);
+    }
+
     public async Task AddAsync(AssetIssue issue, CancellationToken cancellationToken = default)
         => await _db.AssetIssues.AddAsync(issue, cancellationToken);
 

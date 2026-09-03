@@ -24,6 +24,15 @@ public interface IEmployeeRepository
     /// <c>IAssetRepository.GetCountByStatusAsync</c> (P0.0.7).
     /// </summary>
     Task<IReadOnlyDictionary<Guid, int>> GetCountByDepartmentAsync(CancellationToken cancellationToken = default);
+    /// <summary>
+    /// P3.2: resolves the <see cref="Employee"/> linked to the given
+    /// <c>ApplicationUser.Id</c>. Returns null if no link exists or
+    /// the link points at a deleted employee. Cross-store by design —
+    /// <c>ApplicationUser</c> lives on the Identity DbContext (SQLite,
+    /// P1.1 split) and <c>Employee</c> lives on the domain DbContext
+    /// (Cosmos). The Infrastructure implementation queries both.
+    /// </summary>
+    Task<Employee?> GetByUserIdAsync(string userId, CancellationToken cancellationToken = default);
     Task AddAsync(Employee employee, CancellationToken cancellationToken = default);
     void Update(Employee employee);
 }
