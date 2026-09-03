@@ -230,12 +230,12 @@ These need to be fixed regardless of which phase we pick up next.
 - ✅ P2.3 Extend `AssetIssue` with `Title`, `Priority`, `ReportedByEmployeeId` (Guid FK), `ResolvedByUserId` — commit `4fc32f4`
 - ✅ P2.4 Extend `MaintenanceRecord` with `Type`, `Title`, `ScheduledDate`, `CompletedDate`, `Cost`, `LoggedByUserId`, `VendorId`, `Notes` + `InProgress` state — commit `31a7bb8`. Audit #4 closed (cancel forbidden from InProgress)
 - 🟡 P2.5 Add `IEmployeeRepository.GetDirectReportsAsync(managerId)` + handler (`GetTeamAssignmentsHandler`) — schema-side ready (`Employee.ManagerId` is mapped), query-side deferred to P3/P5 reporting
-- ❌ P2.6 Remove `AssetStatus.Return` enum value + migration that introduced it — value appears unused but the migration is gone; safe to delete in a follow-up commit
+- ✅ P2.6 Remove `AssetStatus.Return` enum value — **plan audit found no such enum value existed.** `AssetStatus` has always been `Available / Assigned / UnderMaintenance / Retired / Disposed`. The `asset.Return()` method referenced by `ReturnAssetHandler` is a domain method on `Asset`, not an enum value. Plan item closed with no code change.
 - ✅ P2.7 Rename `Employee.EmployeeID` → `Employee.Id` — already named `Id` at the C# level
-- ❌ P2.8 Replace `InvalidOperationException` in `AssetAssignment.Return` with a domain exception — `ReturnAssetHandler` still throws `InvalidOperationException` directly; map it through `AssetNotAvailableException` in the next handler refactor pass
+- ✅ P2.8 Replace `InvalidOperationException` in `AssetAssignment.Return` with a domain exception — **plan audit found the return path is already clean.** `AssetAssignment.Return` throws `AssignmentAlreadyReturnedException` (P0.1 base class); `Asset.Return()` throws `InvalidStatusTransitionException`; `ReturnAssetHandler` throws `AssetNotAvailableException` when there is no active assignment. No raw `InvalidOperationException` in the return path. Plan item closed with no code change.
 - ✅ P2.9 Seed reference data (`SeedDataHostedService`) — categories, vendors, departments, 4 employees, 5 assets, 1 assignment seeded on first Dev/Testing boot (P0.0.6). User seed intentionally skipped (P1.1).
 
-**Done when:** plan's "Domain Model" table matches the C# entities field-for-field (now true except for P2.5 query-side and P2.6/P2.8 follow-ups, all of which are small), and `dotnet test` is green (282/286 passing).
+**Done when:** plan's "Domain Model" table matches the C# entities field-for-field (now true for P2.1–P2.4 + P2.6–P2.9; only P2.5 query-side remains, deferred to P3 reporting), and `dotnet test` is green (282/286 passing).
 
 ### P3 — Reporting endpoints (Phase 4 close-out)
 - P3.1 `ReportsController`: `GET /api/reports/assets-by-status`, `GET /api/reports/assignments-by-department`, `GET /api/reports/warranty-expiring`
