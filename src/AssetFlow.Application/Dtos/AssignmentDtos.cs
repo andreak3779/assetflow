@@ -16,12 +16,16 @@ public record AssetAssignmentDto(
 public record MaintenanceRecordDto(
     Guid Id,
     Guid AssetId,
+    string Title,
     string Description,
-    string PerformedBy,
+    MaintenanceType Type,
+    string LoggedByUserId,
+    Guid? VendorId,
+    decimal? Cost,
+    DateOnly ScheduledDate,
+    DateOnly? CompletedDate,
     string Status,
-    DateTimeOffset ScheduledAt,
-    DateTimeOffset? CompletedAt,
-    DateTimeOffset? CancelledAt,
+    string? Notes,
     string? ResolutionNotes,
     string? CancellationReason);
 

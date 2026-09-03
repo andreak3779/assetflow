@@ -12,7 +12,9 @@ namespace AssetFlow.Tests.Unit.Application;
 /// <summary>
 /// TDD specs for <see cref="CompleteMaintenanceHandler"/>.
 /// Completing a maintenance record sets the asset back to <c>Available</c>
-/// so it can be assigned again.
+/// so it can be assigned again. P2.4: optional <c>CompletedDate</c> and
+/// <c>Cost</c> pass through; records in <c>InProgress</c> can also be
+/// completed (Audit #4).
 /// </summary>
 public class CompleteMaintenanceHandlerTests
 {
@@ -25,7 +27,6 @@ public class CompleteMaintenanceHandlerTests
     [Fact]
     public async Task Handle_WhenRecordIsScheduled_ShouldCompleteAndSetAssetAvailable()
     {
-        // Arrange
         var asset = new AssetBuilder().Build();
         asset.SendToMaintenance();
         await _uow.Assets.AddAsync(asset);
@@ -37,15 +38,80 @@ public class CompleteMaintenanceHandlerTests
             MaintenanceRecordId: record.Id,
             ResolutionNotes: "Battery replaced successfully.");
 
-        // Act
         await CreateHandler().Handle(command, default);
 
-        // Assert
         record.Status.Should().Be(MaintenanceStatus.Completed);
-        record.CompletedAt.Should().NotBeNull();
+        record.CompletedDate.Should().NotBeNull();
         record.ResolutionNotes.Should().Be("Battery replaced successfully.");
         asset.Status.Should().Be(AssetStatus.Available);
         _uow.SaveChangesCallCount.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Handle_WhenRecordIsInProgress_ShouldCompleteAndSetAssetAvailable()
+    {
+        // P2.4 / Audit #4: long-running repairs that started early
+        // (InProgress) can be completed directly.
+        var asset = new AssetBuilder().Build();
+        asset.SendToMaintenance();
+        await _uow.Assets.AddAsync(asset);
+
+        var record = new MaintenanceRecordBuilder().ForAsset(asset.Id).BuildInProgress();
+        await _uow.MaintenanceRecords.AddAsync(record);
+
+        var command = new CompleteMaintenanceCommand(
+            MaintenanceRecordId: record.Id,
+            ResolutionNotes: "Finished work.");
+
+        await CreateHandler().Handle(command, default);
+
+        record.Status.Should().Be(MaintenanceStatus.Completed);
+        asset.Status.Should().Be(AssetStatus.Available);
+        _uow.SaveChangesCallCount.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Handle_WithExplicitCompletedDate_ShouldPersistIt()
+    {
+        // P2.4: CompletedDate pass-through. Useful when the work was
+        // actually finished a day or two before the admin got around to
+        // booking the record.
+        var asset = new AssetBuilder().Build();
+        asset.SendToMaintenance();
+        await _uow.Assets.AddAsync(asset);
+
+        var record = new MaintenanceRecordBuilder().ForAsset(asset.Id).Build();
+        await _uow.MaintenanceRecords.AddAsync(record);
+
+        var explicitDate = new DateOnly(2026, 12, 25);
+        var command = new CompleteMaintenanceCommand(
+            MaintenanceRecordId: record.Id,
+            ResolutionNotes: "Done",
+            CompletedDate: explicitDate);
+
+        await CreateHandler().Handle(command, default);
+
+        record.CompletedDate.Should().Be(explicitDate);
+    }
+
+    [Fact]
+    public async Task Handle_WithCost_ShouldPersistCostOnTheRecord()
+    {
+        var asset = new AssetBuilder().Build();
+        asset.SendToMaintenance();
+        await _uow.Assets.AddAsync(asset);
+
+        var record = new MaintenanceRecordBuilder().ForAsset(asset.Id).Build();
+        await _uow.MaintenanceRecords.AddAsync(record);
+
+        var command = new CompleteMaintenanceCommand(
+            MaintenanceRecordId: record.Id,
+            ResolutionNotes: "Done",
+            Cost: 199.99m);
+
+        await CreateHandler().Handle(command, default);
+
+        record.Cost.Should().Be(199.99m);
     }
 
     [Fact]
@@ -64,12 +130,10 @@ public class CompleteMaintenanceHandlerTests
     [Fact]
     public async Task Handle_WhenRecordAlreadyCompleted_ShouldThrowInvalidStatusTransitionExceptionAndNotSave()
     {
-        // Asset is UnderMaintenance (record exists)
         var asset = new AssetBuilder().Build();
         asset.SendToMaintenance();
         await _uow.Assets.AddAsync(asset);
 
-        // Record already completed
         var record = new MaintenanceRecordBuilder()
             .ForAsset(asset.Id)
             .BuildCompleted("First completion notes");

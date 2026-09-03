@@ -7,8 +7,10 @@ using MediatR;
 namespace AssetFlow.Application.Handlers;
 
 /// <summary>
-/// Completes a scheduled <see cref="MaintenanceRecord"/> and flips the
-/// associated asset back to <c>Available</c> so it can be assigned again.
+/// Completes a scheduled or in-progress <see cref="MaintenanceRecord"/>
+/// (P2.4 / Audit #4: <c>Complete</c> now accepts the
+/// <c>InProgress</c> state too) and flips the associated asset back to
+/// <c>Available</c> so it can be assigned again.
 /// </summary>
 public class CompleteMaintenanceHandler : IRequestHandler<CompleteMaintenanceCommand, Guid>
 {
@@ -28,9 +30,12 @@ public class CompleteMaintenanceHandler : IRequestHandler<CompleteMaintenanceCom
             ?? throw new KeyNotFoundException(
                 $"Maintenance record {request.MaintenanceRecordId} not found.");
 
-        // Domain transition — throws InvalidStatusTransitionException if
-        // not currently Scheduled.
-        record.Complete(_clock, request.ResolutionNotes);
+        // Domain transition — throws InvalidStatusTransitionException
+        // unless the record is currently Scheduled or InProgress.
+        // P2.4: optional CompletedDate and Cost pass through here. The
+        // entity's Complete() defaults CompletedDate to today via
+        // _clock when null.
+        record.Complete(_clock, request.ResolutionNotes, request.CompletedDate, request.Cost);
 
         // Look up the asset and return it to inventory.
         var asset = await _uow.Assets.GetByIdAsync(record.AssetId, cancellationToken)

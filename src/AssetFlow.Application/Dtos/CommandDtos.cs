@@ -8,13 +8,19 @@ public record ReturnAssetDto(
 
 public record CreateMaintenanceRecordDto(
     Guid AssetId,
+    string Title,
     string Description,
-    string PerformedBy,
-    Guid? VendorId);
+    MaintenanceType Type,
+    DateOnly ScheduledDate,
+    decimal? Cost,
+    Guid? VendorId,
+    string? Notes);
 
 public record CompleteMaintenanceDto(
     Guid MaintenanceRecordId,
-    string ResolutionNotes);
+    string ResolutionNotes,
+    DateOnly? CompletedDate,
+    decimal? Cost);
 
 public record CreateAssetIssueDto(
     Guid AssetId,

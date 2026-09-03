@@ -18,7 +18,7 @@ public class MaintenanceRecordRepository : IMaintenanceRecordRepository
         Guid assetId, CancellationToken cancellationToken = default)
         => await _db.MaintenanceRecords
             .Where(r => r.AssetId == assetId)
-            .OrderByDescending(r => r.ScheduledAt)
+            .OrderByDescending(r => r.ScheduledDate)
             .ToListAsync(cancellationToken);
 
     public async Task AddAsync(MaintenanceRecord record, CancellationToken cancellationToken = default)
