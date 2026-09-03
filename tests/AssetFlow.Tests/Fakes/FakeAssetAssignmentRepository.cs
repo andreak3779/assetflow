@@ -27,6 +27,15 @@ public class FakeAssetAssignmentRepository : IAssetAssignmentRepository
                   .ToList());
     }
 
+    public Task<IReadOnlyDictionary<Guid, int>> GetActiveCountsByEmployeeIdsAsync(
+        IEnumerable<Guid> employeeIds, CancellationToken cancellationToken = default)
+    {
+        IReadOnlyDictionary<Guid, int> result = employeeIds
+            .Distinct()
+            .ToDictionary(id => id, id => _store.Count(a => a.IsActive && a.EmployeeId == id));
+        return Task.FromResult(result);
+    }
+
     public Task AddAsync(AssetAssignment assignment, CancellationToken cancellationToken = default)
     {
         _store.Add(assignment);

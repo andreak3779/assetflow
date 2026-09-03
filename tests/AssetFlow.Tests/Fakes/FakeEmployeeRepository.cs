@@ -19,6 +19,15 @@ public class FakeEmployeeRepository : IEmployeeRepository
                   .OrderBy(e => e.LastName).ThenBy(e => e.FirstName)
                   .ToList());
 
+    public Task<IReadOnlyDictionary<Guid, int>> GetCountByDepartmentAsync(CancellationToken cancellationToken = default)
+    {
+        IReadOnlyDictionary<Guid, int> result = _store
+            .Where(e => e.DepartmentId.HasValue)
+            .GroupBy(e => e.DepartmentId!.Value)
+            .ToDictionary(g => g.Key, g => g.Count());
+        return Task.FromResult(result);
+    }
+
     public Task AddAsync(Employee employee, CancellationToken cancellationToken = default)
     {
         _store.Add(employee);

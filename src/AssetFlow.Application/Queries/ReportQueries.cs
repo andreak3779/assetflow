@@ -19,3 +19,11 @@ public record GetAssetsByStatusReportQuery()
 /// </summary>
 public record GetWarrantyExpiringReportQuery(
     int WithinDays = 30) : IRequest<WarrantyExpiringReportDto>;
+
+/// <summary>
+/// P3.1.c: returns one row per active department with the count of
+/// currently-active assignments held by employees of that department
+/// and the department's headcount. Read-only.
+/// </summary>
+public record GetAssignmentsByDepartmentReportQuery()
+    : IRequest<AssignmentsByDepartmentReportDto>;

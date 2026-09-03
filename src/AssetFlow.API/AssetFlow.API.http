@@ -155,6 +155,17 @@ Accept: application/json
 
 ###
 
+### --- Reports: assignments-by-department (P3.1.c) ---
+# One row per active department: department id + name, count of
+# currently-active assignments held by employees of that department,
+# and the department's headcount. Departments with no employees
+# appear with Headcount=0 / ActiveAssignments=0 for chart legend
+# completeness. Admin or Auditor only.
+GET {{AssetFlow.API_HostAddress}}/api/reports/assignments-by-department
+Accept: application/json
+
+###
+
 ### --- OpenAPI spec (Development only) ---
 
 GET {{AssetFlow.API_HostAddress}}/openapi/v1.json

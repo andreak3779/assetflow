@@ -32,3 +32,20 @@ public record WarrantyExpiringRowDto(
     /// this rather than re-deriving from a client clock.
     /// </summary>
     int DaysUntilExpiry);
+
+/// <summary>
+/// P3.1.c: assignments-by-department report. One row per active
+/// department, with the count of currently-active assignments held by
+/// employees of that department and the department's headcount.
+/// Departments with zero employees still appear if they exist (with
+/// <c>Headcount = 0</c> and <c>ActiveAssignments = 0</c>) — the bar
+/// chart legend stays complete.
+/// </summary>
+public record AssignmentsByDepartmentReportDto(
+    IReadOnlyList<AssignmentsByDepartmentRowDto> Rows);
+
+public record AssignmentsByDepartmentRowDto(
+    Guid DepartmentId,
+    string DepartmentName,
+    int ActiveAssignments,
+    int Headcount);

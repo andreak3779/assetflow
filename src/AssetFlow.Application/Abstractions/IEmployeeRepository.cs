@@ -14,6 +14,16 @@ public interface IEmployeeRepository
     /// active assignments for everyone who reports to me").
     /// </summary>
     Task<IReadOnlyList<Employee>> GetDirectReportsAsync(Guid managerId, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// P3.1.c: returns a department id → headcount map (employees with
+    /// null <c>DepartmentId</c> are silently skipped — they belong to
+    /// no department and won't appear in the assignments-by-department
+    /// report). Departments with zero employees are absent from the
+    /// map; callers default missing keys to 0. Per-dept Count +
+    /// <c>Task.WhenAll</c> — same Cosmos-friendly pattern as
+    /// <c>IAssetRepository.GetCountByStatusAsync</c> (P0.0.7).
+    /// </summary>
+    Task<IReadOnlyDictionary<Guid, int>> GetCountByDepartmentAsync(CancellationToken cancellationToken = default);
     Task AddAsync(Employee employee, CancellationToken cancellationToken = default);
     void Update(Employee employee);
 }

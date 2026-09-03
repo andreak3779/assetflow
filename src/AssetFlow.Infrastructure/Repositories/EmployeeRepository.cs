@@ -23,6 +23,37 @@ public class EmployeeRepository : IEmployeeRepository
             .OrderBy(e => e.LastName).ThenBy(e => e.FirstName)
             .ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyDictionary<Guid, int>> GetCountByDepartmentAsync(
+        CancellationToken cancellationToken = default)
+    {
+        // P3.1.c: per-department Count + Task.WhenAll. Same Cosmos-friendly
+        // pattern as IAssetRepository.GetCountByStatusAsync (P0.0.7) —
+        // GROUP BY translations across partitions are not reliable.
+        //
+        // First fetch the distinct department ids in use (skip employees
+        // with null DepartmentId — they belong to no department). Then
+        // fan out one Count per dept in parallel.
+        var deptIds = await _db.Employees
+            .Where(e => e.DepartmentId != null)
+            .Select(e => e.DepartmentId!.Value)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+
+        if (deptIds.Count == 0)
+            return new Dictionary<Guid, int>();
+
+        var tasks = deptIds
+            .Select(id => (DeptId: id, Count: _db.Employees
+                .CountAsync(e => e.DepartmentId == id, cancellationToken)))
+            .ToArray();
+        var counts = await Task.WhenAll(tasks.Select(t => t.Count));
+
+        var result = new Dictionary<Guid, int>(deptIds.Count);
+        for (var i = 0; i < deptIds.Count; i++)
+            result[deptIds[i]] = counts[i];
+        return result;
+    }
+
     public async Task AddAsync(Employee employee, CancellationToken cancellationToken = default)
         => await _db.Employees.AddAsync(employee, cancellationToken);
 
