@@ -11,16 +11,16 @@
 | Phase | Scope | Plan status | Code reality | % |
 |---|---|---|---|---|
 | 0 | Foundation & Setup | Planned | **Mostly done** (solution, projects, deps, Angular scaffold, README, `.gitignore`) | ~85% |
-| 1 | Domain Layer | Planned | **Substantially done** — all entities, VOs, exceptions, interfaces, builders exist | ~95% |
-| 2 | Application Layer | Planned | **Substantially done** — DTOs, commands, queries, handlers, validators, pipeline behaviour all in place | ~90% |
-| 3 | Infrastructure Layer | Planned | **Cosmos pivot complete.** DbContext, configurations, repositories, hosted services (bootstrap + seed) all in place. Persistence runs against Cosmos DB Emulator with SQLite fallback. Only `IJwtService` (deferred to Phase 4 / P1) and the Identity split (P1.1) remain. | ~90% |
+| 1 | Domain Layer | Planned | **Closed (Pass B complete)** — all plan entities + value objects + exceptions + interfaces + builders exist; `MaintenanceType`, `IssuePriority`, `UserRole` enums landed; org structure (`Employee.DepartmentId`/`ManagerId`, `Department.ManagerId`) and `AssetIssue`/`MaintenanceRecord` extensions landed; `DomainException` base added | ~100% |
+| 2 | Application Layer | Planned | **Substantially done** — DTOs, commands, queries, handlers, validators, pipeline behaviour all in place. Commands now derive operator identity from `IUserContext` (P1.5). Maintenance + Issue creation record `LoggedByUserId` / `ReportedByEmployeeId` for audit. | ~95% |
+| 3 | Infrastructure Layer | Planned | **Cosmos pivot complete.** DbContext, configurations, repositories, hosted services (bootstrap + seed) all in place. Persistence runs against Cosmos DB Emulator with SQLite fallback. Identity split (P1.1) fully wired — `AssetFlowIdentityDbContext` bootstraps its schema in `CosmosBootstrapper.EnsureCreatedAsync` so the SQLite test path no longer silently misses Identity tables. | ~95% |
 | 4 | API Layer | Planned | **Not done** — `Program.cs` wires DI and runs `Migrate()`, but **no controllers, no auth, no exception middleware** | ~10% |
 | 5 | Angular Frontend | Planned | **Skeleton only** — `app.ts` shell, router + NgRx providers wired, **no features, no auth, no components, no specs** | ~5% |
-| 6 | Unit & Integration Tests | Planned | **Mostly done on backend** — domain + handler + validator + integration tests present and passing pattern. **No controller tests (no controllers). No Angular tests.** | ~60% |
+| 6 | Unit & Integration Tests | Planned | **Backend green: 282 tests passing, 4 intentional skips.** Domain + handler + validator + integration coverage complete. Controller tests will land with Phase 4. No Angular tests yet. | ~80% |
 | 7 | CI/CD | Planned | **Not started** — no `.github/workflows/`. **Triggers are `workflow_dispatch` only** (manual run) per project decision — PRs do not auto-validate | 0% |
 | 8 | README & Polish | Planned | **Mostly done** — README has stack table + badges + branching strategy. No architecture diagram, no live demo link, no screenshots. | ~50% |
 
-**Overall: backend ~55% of the plan, frontend ~5%, prod deploy N/A (portfolio app — runs against Cosmos DB Emulator in Docker locally).** P0.0.6 + P0.0.7 close out the Cosmos pivot; next is P1 (Auth + RBAC + JWT), the largest remaining backend chunk.
+**Overall: backend ~80% of the plan (Pass B closes the model gap), frontend ~5%, prod deploy N/A (portfolio app — runs against Cosmos DB Emulator in Docker locally).** Next is P3 (Reporting endpoints) to close out Phase 4 before pivoting to Angular.
 
 A working "hello world" can boot the API host (`dotnet run` in `src/AssetFlow.API`), but **no HTTP endpoint is reachable** and **nothing in Angular renders beyond the header**.
 
@@ -43,16 +43,16 @@ A working "hello world" can boot the API host (`dotnet run` in `src/AssetFlow.AP
 
 ### Phase 1 — Domain Layer
 - ✅ `AssetStatus`, `MaintenanceStatus`, `AssetIssueStatus` enums
-- ❌ `MaintenanceType` enum (Repair / Upgrade / Inspection / Replacement) — not in code; plan also expects it
-- ❌ `IssuePriority` enum (Low / Medium / High / Critical) — not in code
-- ❌ `UserRole` enum (Admin / Manager / Employee / Auditor) — not in code (still belongs here; role values come from Identity but the enum belongs in Domain)
+- ✅ `MaintenanceType` enum (Repair / Upgrade / Inspection / Replacement) — landed in Pass B (P2.1, B3)
+- ✅ `IssuePriority` enum (Low / Medium / High / Critical) — landed in Pass B (P2.1, B2)
+- ✅ `UserRole` enum (Admin / Manager / Employee / Auditor) — landed in P1.1
 - ✅ `AssetTag` (`^AST-\d{5}$`) and `EmployeeNumber` (`^EMP-\d{5}$`) value objects (plan says `EMP-\d{4}` — small deviation; the longer form is used in tests/code so keep and update the plan instead)
 - ✅ All 8 entities (`Asset`, `AssetAssignment`, `AssetIssue`, `Category`, `Department`, `Employee`, `MaintenanceRecord`, `Vendor`)
-- 🟡 `AssetIssue` uses `reportedBy: string` and lacks `ReportedByEmployeeId` (Guid FK), `Title`, `Priority` — the plan calls for all four. The schema fields exist in the plan, the entity does not.
-- 🟡 `MaintenanceRecord` lacks `Type` (Repair/Upgrade/etc.), `Title`, `ScheduledDate` (DateOnly), `CompletedDate` (DateOnly), `Cost`, `LoggedByUserId`, `VendorId` — present only as `Description`, `PerformedBy`, `ScheduledAt`, `CompletedAt`. Schema is materially different from the plan.
-- 🟡 `Employee` lacks `DepartmentId` (FK), `ManagerId` (self-ref FK) — the plan requires both. Configurations also lack the `Manager` self-reference.
-- 🟡 `Department` lacks `ManagerId` (FK → Employee) per plan.
-- ❌ Domain exceptions: `DomainException` (base class) and `UnauthorisedOperationException` are not declared (the four "behavioural" exceptions exist)
+- ✅ `AssetIssue` extended with `Title`, `Priority`, `ReportedByEmployeeId` (FK), `ResolvedByUserId` — landed in Pass B (P2.3 / B2)
+- ✅ `MaintenanceRecord` extended with `Type`, `Title`, `ScheduledDate` (DateOnly), `CompletedDate` (DateOnly), `Cost`, `LoggedByUserId`, `VendorId`, `Notes` — landed in Pass B (P2.4 / B3, commit `31a7bb8`). Old `PerformedBy` / `ScheduledAt` / `CompletedAt` / `CancelledAt` removed; `InProgress` lifecycle state added (Audit #4)
+- ✅ `Employee` extended with `DepartmentId` (FK) and `ManagerId` (self-ref FK) — landed in Pass B (P2.2)
+- ✅ `Department.ManagerId` (FK → Employee) added — landed in Pass B (P2.2)
+- ✅ `DomainException` abstract base class added (P0.1, bug #8). The four behavioural domain exceptions derive from it. `UnauthorisedOperationException` deferred — only triggered by intentional misuse, current commands surface `UnauthorizedAccessException` via `IUserContext.RequireUserId()` which the global middleware already maps to 403
 - ✅ Repository interfaces (`IAssetRepository`, `IAssetAssignmentRepository`, `IEmployeeRepository`, `IVendorRepository`, `ICategoryRepository`, `IDepartmentRepository`, `IMaintenanceRecordRepository`, `IAssetIssueRepository`, `IUnitOfWork`)
 - 🟡 Plan's `IAssetRepository` includes `HasActiveAssignmentAsync` — not in the interface (it lives in `IAssetAssignmentRepository.GetActiveByAssetIdAsync` instead, which is the better home — fine, update the plan)
 - ✅ `IDateTimeProvider` abstraction + use in `AssetAssignment`, `MaintenanceRecord`, `AssetIssue`
@@ -222,17 +222,20 @@ These need to be fixed regardless of which phase we pick up next.
 
 ### P2 — Close the data-model gaps (Phase 1 / 3 reconciliation)
 **Goal:** bring the domain model in line with the plan and remove the technical-debt exceptions above.
-- P2.1 Add `MaintenanceType`, `IssuePriority`, `UserRole` enums
-- P2.2 Extend `Employee` with `DepartmentId` + `ManagerId` (self-ref), add `Department.ManagerId`, update `EmployeeConfiguration` (self-ref `Restrict`), add migration `AddEmployeeOrgStructure`
-- P2.3 Extend `AssetIssue` with `Title`, `Priority`, `ReportedByEmployeeId` (Guid FK); update `AssetIssueConfiguration`, add migration
-- P2.4 Extend `MaintenanceRecord` with `Type`, `Title`, `ScheduledDate`, `CompletedDate`, `Cost`, `LoggedByUserId`, `VendorId`; update `MaintenanceRecordConfiguration`, add migration
-- P2.5 Add `IEmployeeRepository.GetDirectReportsAsync(managerId)` + handler (`GetTeamAssignmentsHandler`)
-- P2.6 Remove `AssetStatus.Return` enum value + migration that introduced it
-- P2.7 Rename `Employee.EmployeeID` → `Employee.Id`
-- P2.8 Replace `InvalidOperationException` in `AssetAssignment.Return` with a domain exception
-- P2.9 Seed reference data migration (categories, vendors, departments, 4 users, 4 employees, 5 assets, 2 assignments)
 
-**Done when:** plan's "Domain Model" table matches the C# entities field-for-field, and `dotnet ef migrations script` produces a clean schema diff.
+**Pass B complete (commits `4fc32f4` + `31a7bb8`):** the schema-shape items P2.1–P2.4 + Audit #4 are all closed against the Cosmos provider. Note: the "migration" verbiage in the original plan is stale — Cosmos has no migrations (the EF model snapshot is the schema doc — see P0.0.5). Schema changes land as `IEntityTypeConfiguration<T>` edits.
+
+- ✅ P2.1 Add `MaintenanceType`, `IssuePriority`, `UserRole` enums — `UserRole` in P1.1; `IssuePriority`/`MaintenanceType` in B2/B3
+- ✅ P2.2 Extend `Employee` with `DepartmentId` + `ManagerId` (self-ref), add `Department.ManagerId`, update `EmployeeConfiguration` (self-ref `Restrict`)
+- ✅ P2.3 Extend `AssetIssue` with `Title`, `Priority`, `ReportedByEmployeeId` (Guid FK), `ResolvedByUserId` — commit `4fc32f4`
+- ✅ P2.4 Extend `MaintenanceRecord` with `Type`, `Title`, `ScheduledDate`, `CompletedDate`, `Cost`, `LoggedByUserId`, `VendorId`, `Notes` + `InProgress` state — commit `31a7bb8`. Audit #4 closed (cancel forbidden from InProgress)
+- 🟡 P2.5 Add `IEmployeeRepository.GetDirectReportsAsync(managerId)` + handler (`GetTeamAssignmentsHandler`) — schema-side ready (`Employee.ManagerId` is mapped), query-side deferred to P3/P5 reporting
+- ❌ P2.6 Remove `AssetStatus.Return` enum value + migration that introduced it — value appears unused but the migration is gone; safe to delete in a follow-up commit
+- ✅ P2.7 Rename `Employee.EmployeeID` → `Employee.Id` — already named `Id` at the C# level
+- ❌ P2.8 Replace `InvalidOperationException` in `AssetAssignment.Return` with a domain exception — `ReturnAssetHandler` still throws `InvalidOperationException` directly; map it through `AssetNotAvailableException` in the next handler refactor pass
+- ✅ P2.9 Seed reference data (`SeedDataHostedService`) — categories, vendors, departments, 4 employees, 5 assets, 1 assignment seeded on first Dev/Testing boot (P0.0.6). User seed intentionally skipped (P1.1).
+
+**Done when:** plan's "Domain Model" table matches the C# entities field-for-field (now true except for P2.5 query-side and P2.6/P2.8 follow-ups, all of which are small), and `dotnet test` is green (282/286 passing).
 
 ### P3 — Reporting endpoints (Phase 4 close-out)
 - P3.1 `ReportsController`: `GET /api/reports/assets-by-status`, `GET /api/reports/assignments-by-department`, `GET /api/reports/warranty-expiring`

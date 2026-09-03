@@ -109,7 +109,7 @@
 | Title | string | |
 | Description | string | |
 | Priority | IssuePriority (enum) | Low / Medium / High / Critical |
-| Status | IssueStatus (enum) | Open / InProgress / Resolved / Closed |
+| Status | AssetIssueStatus (enum) | Open / InProgress / Resolved / Closed |
 | ResolvedByUserId | string? | |
 | ResolvedAt | DateTimeOffset? | |
 | Resolution | string? | |
@@ -296,6 +296,10 @@ AssetFlow/
 | GET | `/api/reports/assignments-by-department` | Admin, Auditor, Manager | By dept |
 | GET | `/api/reports/warranty-expiring` | Admin, Auditor | Upcoming expirations |
 
+> **Role-mapping clarification (Pass B audit #2/#3):** the "Role" column lists the *intended business role*. ASP.NET Core authorization policies are coarser than the role list — the implementation uses the policies `AdminOnly`, `ManagerOrAbove`, `Authenticated`, and `AdminOrAuditor` (see P1.3 in `docs/AssetFlow_STATUS.md`). Specifically:
+> - `POST /api/assets/{id}/assign` and `POST /api/assets/{id}/return` are guarded by `ManagerOrAbove`, not `Admin` only — managers can also rebalance their team's equipment.
+> - Read endpoints (`/api/vendors`, `/api/categories`, `/api/employees`, `/api/dashboard/summary`) are guarded by `Authenticated` rather than `Admin, Auditor` only — every signed-in user can read the lookups; role-scoped filtering happens inside the handler.
+
 ---
 
 ## Angular Store Architecture (NgRx)
@@ -415,7 +419,7 @@ npm install chart.js ng2-charts   # dashboard charts
 - [ ] `MaintenanceType.cs` — Repair, Upgrade, Inspection, Replacement
 - [ ] `MaintenanceStatus.cs` — Scheduled, InProgress, Completed, Cancelled
 - [ ] `IssuePriority.cs` — Low, Medium, High, Critical
-- [ ] `IssueStatus.cs` — Open, InProgress, Resolved, Closed
+- [x] `AssetIssueStatus.cs` — Open, InProgress, Resolved, Closed *(renamed from `IssueStatus` per Pass B audit #1; matches the `Asset`/`Maintenance` family naming convention)*
 - [ ] `UserRole.cs` — Admin, Manager, Employee, Auditor
 
 **Value Objects** (`AssetFlow.Domain/ValueObjects/`)
