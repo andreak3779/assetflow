@@ -10,3 +10,12 @@ namespace AssetFlow.Application.Queries;
 /// </summary>
 public record GetAssetsByStatusReportQuery()
     : IRequest<AssetsByStatusReportDto>;
+
+/// <summary>
+/// P3.1.b: returns Available assets whose <c>WarrantyExpiry</c> falls
+/// within the next <c>WithinDays</c> calendar days. Default 30 — matches
+/// the convention used by Linear / Jira / most IT asset SaaS tools.
+/// Validator enforces 1..365.
+/// </summary>
+public record GetWarrantyExpiringReportQuery(
+    int WithinDays = 30) : IRequest<WarrantyExpiringReportDto>;

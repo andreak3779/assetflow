@@ -11,3 +11,24 @@ public record AssetsByStatusReportDto(
 public record AssetsByStatusRowDto(
     string Status,
     int Count);
+
+/// <summary>
+/// P3.1.b: warranty-expiring report. Only <c>Available</c> assets whose
+/// <c>WarrantyExpiry</c> falls between today (UTC) and today +
+/// <c>WithinDays</c> inclusive. Ordered by expiry ascending.
+/// </summary>
+public record WarrantyExpiringReportDto(
+    int WithinDays,
+    IReadOnlyList<WarrantyExpiringRowDto> Rows);
+
+public record WarrantyExpiringRowDto(
+    Guid AssetId,
+    string AssetTag,
+    string AssetName,
+    DateOnly WarrantyExpiry,
+    /// <summary>
+    /// Days until expiry, derived in the handler from the
+    /// <c>IDateTimeProvider</c>-supplied "today". The UI can rely on
+    /// this rather than re-deriving from a client clock.
+    /// </summary>
+    int DaysUntilExpiry);

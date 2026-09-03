@@ -20,6 +20,18 @@ public interface IAssetRepository
         CancellationToken cancellationToken = default);
     Task<bool> TagExistsAsync(AssetTag tag, CancellationToken cancellationToken = default);
     Task<Dictionary<AssetStatus, int>> GetCountByStatusAsync(CancellationToken cancellationToken = default);
+    /// <summary>
+    /// P3.1.b: returns assets whose <c>WarrantyExpiry</c> falls between
+    /// <paramref name="today"/> and <paramref name="today"/> +
+    /// <paramref name="withinDays"/> inclusive, ordered by expiry
+    /// ascending. Only <c>Available</c> assets are reported —
+    /// Retired/Disposed/Assigned/UnderMaintenance assets are sunk costs.
+    /// A null <c>WarrantyExpiry</c> is silently skipped.
+    /// </summary>
+    Task<IReadOnlyList<Asset>> GetWarrantyExpiringAsync(
+        DateOnly today,
+        int withinDays,
+        CancellationToken cancellationToken = default);
     Task AddAsync(Asset asset, CancellationToken cancellationToken = default);
     void Update(Asset asset);
 }

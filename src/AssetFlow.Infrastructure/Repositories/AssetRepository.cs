@@ -79,6 +79,25 @@ public class AssetRepository : IAssetRepository
         return result;
     }
 
+    public async Task<IReadOnlyList<Asset>> GetWarrantyExpiringAsync(
+        DateOnly today, int withinDays, CancellationToken cancellationToken = default)
+    {
+        // P3.1.b: bounded forward-only window from the caller-supplied
+        // "today" (the handler resolves it from IDateTimeProvider so tests
+        // can advance the clock). Only Available assets — the report
+        // surfaces upcoming / actionable risk, not sunk costs on
+        // Retired/Disposed or Assigned/UnderMaintenance assets.
+        var cutoff = today.AddDays(withinDays);
+
+        return await _db.Assets
+            .Where(a => a.WarrantyExpiry != null
+                        && a.WarrantyExpiry >= today
+                        && a.WarrantyExpiry <= cutoff
+                        && a.Status == AssetStatus.Available)
+            .OrderBy(a => a.WarrantyExpiry)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task AddAsync(Asset asset, CancellationToken cancellationToken = default)
         => await _db.Assets.AddAsync(asset, cancellationToken);
 

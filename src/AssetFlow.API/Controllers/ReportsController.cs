@@ -32,4 +32,19 @@ public class ReportsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<AssetsByStatusReportDto>> GetAssetsByStatus(CancellationToken ct)
         => Ok(await _sender.Send(new GetAssetsByStatusReportQuery(), ct));
+
+    /// <summary>
+    /// Available assets whose <c>WarrantyExpiry</c> falls in the next
+    /// <paramref name="withinDays"/> days (default 30). Ordered by
+    /// expiry ascending. <c>DaysUntilExpiry</c> is derived server-side.
+    /// </summary>
+    [HttpGet("warranty-expiring")]
+    [ProducesResponseType(typeof(WarrantyExpiringReportDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<WarrantyExpiringReportDto>> GetWarrantyExpiring(
+        [FromQuery] int withinDays = 30,
+        CancellationToken ct = default)
+        => Ok(await _sender.Send(new GetWarrantyExpiringReportQuery(withinDays), ct));
 }

@@ -140,6 +140,21 @@ Accept: application/json
 
 ###
 
+### --- Reports: warranty-expiring (P3.1.b) ---
+# Lists Available assets whose WarrantyExpiry falls within the next N
+# days (default 30). DaysUntilExpiry is derived server-side. Validator
+# accepts 1..365; out-of-range returns 400 via the global handler.
+GET {{AssetFlow.API_HostAddress}}/api/reports/warranty-expiring?withinDays=30
+Accept: application/json
+
+###
+
+### --- Reports: warranty-expiring (P3.1.b, 60-day window) ---
+GET {{AssetFlow.API_HostAddress}}/api/reports/warranty-expiring?withinDays=60
+Accept: application/json
+
+###
+
 ### --- OpenAPI spec (Development only) ---
 
 GET {{AssetFlow.API_HostAddress}}/openapi/v1.json

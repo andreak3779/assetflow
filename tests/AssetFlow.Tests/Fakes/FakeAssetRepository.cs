@@ -55,6 +55,20 @@ public class FakeAssetRepository : IAssetRepository
         return Task.FromResult(result);
     }
 
+    public Task<IReadOnlyList<Asset>> GetWarrantyExpiringAsync(
+        DateOnly today, int withinDays, CancellationToken cancellationToken = default)
+    {
+        var cutoff = today.AddDays(withinDays);
+        IReadOnlyList<Asset> rows = _store
+            .Where(a => a.Status == AssetStatus.Available
+                        && a.WarrantyExpiry.HasValue
+                        && a.WarrantyExpiry.Value >= today
+                        && a.WarrantyExpiry.Value <= cutoff)
+            .OrderBy(a => a.WarrantyExpiry)
+            .ToList();
+        return Task.FromResult(rows);
+    }
+
     public Task AddAsync(Asset asset, CancellationToken cancellationToken = default)
     {
         _store.Add(asset);
