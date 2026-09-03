@@ -276,8 +276,8 @@ AssetFlow/
 | POST | `/api/assets/{id}/return` | Admin | Return asset |
 | GET | `/api/assets/{id}/history` | Admin, Auditor | Full assignment history |
 | GET | `/api/assignments` | Admin, Auditor | All active assignments |
-| GET | `/api/assignments/my` | Employee | Own current assignments |
-| GET | `/api/assignments/team` | Manager | Team assignments |
+| GET | `/api/assignments/my` | Authenticated | Own current assignments (caller's Employee row) |
+| GET | `/api/assignments/team/{managerId}` | Manager (own team), Admin, Auditor | Team assignments |
 | GET | `/api/maintenance` | Admin, Auditor | All maintenance records |
 | POST | `/api/maintenance` | Admin | Log maintenance record |
 | PUT | `/api/maintenance/{id}` | Admin | Update maintenance |
@@ -293,7 +293,7 @@ AssetFlow/
 | POST | `/api/employees` | Admin | Create employee |
 | GET | `/api/dashboard/summary` | All | Role-scoped summary stats |
 | GET | `/api/reports/assets-by-status` | Admin, Auditor | Status breakdown |
-| GET | `/api/reports/assignments-by-department` | Admin, Auditor, Manager | By dept |
+| GET | `/api/reports/assignments-by-department` | Admin, Auditor | By dept |
 | GET | `/api/reports/warranty-expiring` | Admin, Auditor | Upcoming expirations |
 
 > **Role-mapping clarification (Pass B audit #2/#3):** the "Role" column lists the *intended business role*. ASP.NET Core authorization policies are coarser than the role list — the implementation uses the policies `AdminOnly`, `ManagerOrAbove`, `Authenticated`, and `AdminOrAuditor` (see P1.3 in `docs/AssetFlow_STATUS.md`). Specifically:

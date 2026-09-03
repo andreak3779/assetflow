@@ -406,3 +406,53 @@ is safe.
    with `GET /api/dashboard/summary` providing the matching counts.
    Two endpoints, one for the list, one for the cards. Keeps the
    dashboard fast.
+
+---
+
+## Lessons learned (added after Pass C landed)
+
+These are the surprises / decisions worth capturing — not in the plan
+above, but worth knowing for the next pass.
+
+1. **C6 audit confirmed the spec was already in place** — `GetFilteredPagedAsync`
+   + `GetFilteredCountAsync` were already wired into `GetIssuesHandler` and
+   the EF repository, and `WithPagination_ShouldRespectPageNumberAndSize`
+   already exercised the boundaries. Skip/Take was pushed to the store
+   correctly. No code change. Lesson: audit before refactoring; the plan
+   labelled this as "likely no-op" and it was.
+2. **DateTimeOffset cannot be `ORDER BY`'d on SQLite** — surfaced first
+   in C6 (when attempting a new integration test for Skip/Take) and
+   recurred in C7 (the new `GetActiveByEmployeeIdAsync`,
+   `GetAllActiveAsync`, and the existing `GetActiveByEmployeeIdsAsync`
+   all ordered by `AssignedAt`). The fix was to move the `.OrderByDescending(a => a.AssignedAt)`
+   out of the SQL pipeline and into the in-memory result. List sizes are
+   bounded (per-team / per-employee / per-page) so the cost is negligible.
+   Worth filing as a global pattern: **avoid `OrderBy(DateTimeOffset)` in
+   EF queries that must run on the SQLite fallback.** Apply the same fix
+   the next time someone touches the asset / issue / maintenance repos
+   if they add a DateTimeOffset ORDER BY.
+3. **`TestAuthHelper.CreateClientAsAsync(role, employeeId?)` is the
+   right abstraction for role-based integration tests** — before C7,
+   every controller integration test would have needed its own
+   `SeedAdminUserAsync`-style bootstrap for each role. Pulling the
+   "seed user + login + attach Bearer" pattern into a single helper
+   collapsed ~30 lines of setup per test into one line. The
+   `employeeId` parameter threads the `ApplicationUser.EmployeeId` link
+   through so the dashboard / `/my` / `/team` endpoints can resolve the
+   caller's Employee row without each test re-implementing the
+   cross-store lookup.
+4. **The dashboard "unknown" scope was originally leaking org-wide
+   counts** — the handler routed `scope == "unknown"` through the
+   same `GetCountByStatusAsync` path as `isUnscoped`, so an
+   authenticated-but-unlinked caller could see real org totals while
+   being told the scope was "unknown" (a UI hint, not a security
+   boundary). Fixed in C4: the unknown branch now returns zeros.
+   Lesson: when adding a "scope" field for UI hints, also gate the
+   data access — string fields aren't security boundaries.
+5. **P3.4 only took the wire-up, not the full spec from the original
+   plan** — the plan listed `GET /api/assignments/my` and `GET /api/assignments`
+   in the endpoint table but the actual handlers/queries weren't
+   landed until C7. Wire-up and the integration tests ended up
+   bundled into one commit because they were inseparable (you can't
+   integration-test an endpoint that doesn't exist). Splitting them
+   would have left broken `main` for one commit.

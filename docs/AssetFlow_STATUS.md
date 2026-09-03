@@ -14,15 +14,15 @@
 | 1 | Domain Layer | Planned | **Closed (Pass B complete)** — all plan entities + value objects + exceptions + interfaces + builders exist; `MaintenanceType`, `IssuePriority`, `UserRole` enums landed; org structure (`Employee.DepartmentId`/`ManagerId`, `Department.ManagerId`) and `AssetIssue`/`MaintenanceRecord` extensions landed; `DomainException` base added | ~100% |
 | 2 | Application Layer | Planned | **Substantially done** — DTOs, commands, queries, handlers, validators, pipeline behaviour all in place. Commands now derive operator identity from `IUserContext` (P1.5). Maintenance + Issue creation record `LoggedByUserId` / `ReportedByEmployeeId` for audit. | ~95% |
 | 3 | Infrastructure Layer | Planned | **Cosmos pivot complete.** DbContext, configurations, repositories, hosted services (bootstrap + seed) all in place. Persistence runs against Cosmos DB Emulator with SQLite fallback. Identity split (P1.1) fully wired — `AssetFlowIdentityDbContext` bootstraps its schema in `CosmosBootstrapper.EnsureCreatedAsync` so the SQLite test path no longer silently misses Identity tables. | ~95% |
-| 4 | API Layer | Planned | **Not done** — `Program.cs` wires DI and runs `Migrate()`, but **no controllers, no auth, no exception middleware** | ~10% |
+| 4 | API Layer | Planned | **Mostly done (Pass C complete)** — `Program.cs` wires DI + JWT bearer + policies; 10 controllers ship (`AuthController`, `AssetsController`, `AssignmentsController`, `MaintenanceController`, `IssuesController`, `VendorsController`, `CategoriesController`, `DepartmentsController`, `EmployeesController`, `ReportsController`, `DashboardController`); global exception middleware maps every exception type to the right status code; OpenAPI spec served in Dev; 23 controller integration tests cover 200/401/403 paths. | ~85% |
 | 5 | Angular Frontend | Planned | **Skeleton only** — `app.ts` shell, router + NgRx providers wired, **no features, no auth, no components, no specs** | ~5% |
-| 6 | Unit & Integration Tests | Planned | **Backend green: 282 tests passing, 4 intentional skips.** Domain + handler + validator + integration coverage complete. Controller tests will land with Phase 4. No Angular tests yet. | ~80% |
+| 6 | Unit & Integration Tests | Planned | **Backend green: 345 tests passing, 4 intentional skips.** Domain + handler + validator + integration coverage complete. **23 controller integration tests added (Pass C7)** covering Reports/Dashboard/Assignments with role-based 401/403 paths. No Angular tests yet. | ~90% |
 | 7 | CI/CD | Planned | **Not started** — no `.github/workflows/`. **Triggers are `workflow_dispatch` only** (manual run) per project decision — PRs do not auto-validate | 0% |
 | 8 | README & Polish | Planned | **Mostly done** — README has stack table + badges + branching strategy. No architecture diagram, no live demo link, no screenshots. | ~50% |
 
-**Overall: backend ~80% of the plan (Pass B closes the model gap), frontend ~5%, prod deploy N/A (portfolio app — runs against Cosmos DB Emulator in Docker locally).** Next is P3 (Reporting endpoints) to close out Phase 4 before pivoting to Angular.
+**Overall: backend ~95% of the plan (Passes B + C close the model gap and the reporting/auth surface), frontend ~5%, prod deploy N/A (portfolio app — runs against Cosmos DB Emulator in Docker locally).** Next is P4 (Angular foundation) — login, app shell, dashboard, assets feature against the live API.
 
-A working "hello world" can boot the API host (`dotnet run` in `src/AssetFlow.API`), but **no HTTP endpoint is reachable** and **nothing in Angular renders beyond the header**.
+A working API can boot the host (`dotnet run` in `src/AssetFlow.API`) and serve every controller in `src/AssetFlow.API/Controllers/` (auth + CRUD + reports + dashboard + assignments) — see Phase 4 below. **Nothing in Angular renders beyond the header.**
 
 ---
 
@@ -64,7 +64,7 @@ A working "hello world" can boot the API host (`dotnet run` in `src/AssetFlow.AP
 - 🟡 Plan also called for `UpdateVendorDto` and a more detailed `AssetDetailDto` (active assignment + last 5 history rows) — neither implemented
 - ✅ All commands: `CreateAssetCommand`, `UpdateAssetCommand`, `AssignAssetCommand`, `ReturnAssetCommand`, `CreateMaintenanceRecordCommand`, `CompleteMaintenanceCommand`, `CreateAssetIssueCommand`, `UpdateIssueStatusCommand`, `CreateVendorCommand`, `CreateEmployeeCommand`
 - 🟡 Plan also called for `UpdateVendorCommand` — not implemented
-- ✅ All queries in plan EXCEPT the assignment-scope queries: `GetMyAssignmentsQuery`, `GetTeamAssignmentsQuery`, `GetAllAssignmentsQuery`, `GetAssetHistoryQuery`, `GetMaintenanceRecordsQuery`, `GetWarrantyExpiringQuery`. These are not built yet (no controllers means no callers).
+- ✅ All queries in plan: `GetMyAssignmentsQuery`, `GetTeamAssignmentsQuery`, `GetAllActiveAssignmentsQuery`, `GetAssetsByStatusReportQuery`, `GetWarrantyExpiringReportQuery`, `GetAssignmentsByDepartmentReportQuery`, `GetDashboardSummaryQuery`, `GetAssetHistoryQuery`, `GetMaintenanceRecordsQuery`. Still missing: `GetAssetHistoryQuery`, `GetMaintenanceRecordsQuery` (no consumers yet — defer until P5).
 - ✅ Handlers: one class per command/query in plan
 - 🟡 Plan called for an `UpdateMaintenanceHandler` (PUT `/api/maintenance/{id}`) — missing
 - ✅ FluentValidation validators for every command and the two paged queries (`GetAssetsQuery`, `GetIssuesQuery`)
@@ -82,21 +82,25 @@ A working "hello world" can boot the API host (`dotnet run` in `src/AssetFlow.AP
 - 🟡 Plan called for a `SeedReferenceData` migration with 4 categories, 2 vendors, 2 departments, 4 users + linked employees, 5 assets, 2 active assignments — **done** as `SeedDataHostedService` (P0.0.6, commit `8571f93`); 1 active assignment instead of 2 because the seed runs against an empty DB and the second assignment would have nothing to attach to. Users deferred to P1.1 alongside the Identity split.
 - ✅ All 8 repositories + `UnitOfWork`
 - 🟡 Plan called for `IEmployeeRepository.GetDirectReports(managerId)` — not in interface (deferred until Employee self-reference exists)
-- ❌ `IJwtService` / `JwtService` — **not built** (deferred to Phase 4 since no auth yet)
+- ✅ `IJwtService` / `JwtService` — landed in P1.2 (`f7837ba`)
 - ✅ `InfrastructureServiceExtensions.AddInfrastructureServices` helper
 - ❌ **PIVOT: replace SQLite/relational EF with `Microsoft.EntityFrameworkCore.Cosmos`.** EF Core 10 ships the Cosmos provider. Containers replace tables; partition keys replace clustered indexes; no `Migrate()`. See P0.0 for the full set of changes.
 
 ### Phase 4 — API Layer
-- ❌ **No controllers** (`src/AssetFlow.API` has only `Program.cs`, `appsettings*.json`, `.http`, `launchSettings.json`, `.csproj`)
-- ❌ `AuthController`, `AssetsController`, `AssignmentsController`, `MaintenanceController`, `IssuesController`, `VendorsController`, `CategoriesController`, `EmployeesController`, `DashboardController`, `ReportsController`
-- ❌ Global exception middleware (`DomainException` → 422, `ValidationException` → 400, `UnauthorizedAccessException` → 403, `KeyNotFoundException` → 404, fallback → 500)
-- ❌ `[Authorize(Roles = "Admin")]` policy wiring
-- ❌ JWT bearer authentication + role-based authorization policies
-- ❌ CORS configuration (allow `http://localhost:4200`)
-- ❌ Swagger UI with JWT support (only `AddOpenApi()` + `MapOpenApi()` are wired; Swashbuckle is not)
-- ❌ `WebApplicationFactory<Program>` integration test base + `public partial class Program`
+- ✅ `AuthController` (`POST /api/auth/login`, `POST /api/auth/refresh`) — committed `98e9c89`
+- ✅ `AssetsController` (6 endpoints — list paged, get-by-id, create, update, assign, return)
+- ✅ `MaintenanceController`, `IssuesController`, `VendorsController`, `CategoriesController`, `DepartmentsController`, `EmployeesController` (CRUD stubs)
+- ✅ `ReportsController` — `GET /api/reports/assets-by-status`, `GET /api/reports/warranty-expiring?withinDays=30`, `GET /api/reports/assignments-by-department` (P3.1, Pass C1–C3)
+- ✅ `DashboardController` — `GET /api/dashboard/summary` with role-scoping (`all`/`team`/`self`/`unknown`) (P3.2, Pass C4)
+- ✅ `AssignmentsController` — `GET /api/assignments/my`, `GET /api/assignments/team/{managerId}`, `GET /api/assignments` (P2.5 + P3.4, Pass C5 + C7)
+- ✅ Global exception middleware (`ValidationException` → 400, `DomainException` → 409, `UnauthorizedAccessException` → 403, `KeyNotFoundException` → 404, `AuthenticationException`/`InvalidJwtException` → 401, fallback → 500)
+- ✅ `[Authorize(Policy = ...)]` policy wiring on every controller (`AdminOnly`, `ManagerOrAbove`, `Authenticated`, `AdminOrAuditor`)
+- ✅ JWT bearer authentication + role-based authorization policies (P1.3)
+- ✅ CORS configuration (allow `http://localhost:4200`)
+- 🟡 Swagger UI with JWT support — only `AddOpenApi()` + `MapOpenApi()` are wired; Swashbuckle is not. Dev-only OpenAPI spec at `/openapi/v1.json`.
+- ✅ `WebApplicationFactory<Program>` integration test base + `public partial class Program`
+- ✅ `AssetFlowApiFactory` (Cosmos-or-SQLite probe) + 23 controller integration tests (Pass C7)
 - 🟡 `Program.cs` does call `db.Database.Migrate()` on startup — fine for dev/SQLite, will need a safer strategy for Azure (init container or migration job)
-- 🟡 `appsettings.json` does not contain a default `ConnectionStrings:AssetFlowDb` — first run throws
 
 ### Phase 5 — Angular Frontend
 - ✅ Angular 21 standalone app scaffold (router, SCSS, build via `@angular/build:application`)
@@ -118,7 +122,7 @@ A working "hello world" can boot the API host (`dotnet run` in `src/AssetFlow.AP
 - ✅ `ValidationPipelineBehaviorTests` (unit + DI smoke)
 - ✅ Integration tests: `AssetFlowDbContextTests`, `EfRepositoryTests` (real SQLite temp file via `DbContextFixture`)
 - ✅ Test builders + `FakeUnitOfWork` + `FakeDateTimeProvider` (hand-rolled, deterministic, asserts `SaveChangesCallCount`)
-- ❌ No controller / API integration tests (no controllers)
+- ✅ **23 controller / API integration tests (Pass C7):** `ReportsControllerIntegrationTests` (7), `DashboardControllerIntegrationTests` (6), `AssignmentsControllerIntegrationTests` (10). Covers 200 happy paths + 401 anonymous + 403 wrong-role for every endpoint in the new controllers. `TestAuthHelper.CreateClientAsAsync(role, employeeId?)` provides role-based auth setup.
 - ❌ No Angular tests, no Jest specs
 
 ### Phase 7 — CI/CD
@@ -237,11 +241,14 @@ These need to be fixed regardless of which phase we pick up next.
 
 **Done when:** plan's "Domain Model" table matches the C# entities field-for-field (now true for P2.1–P2.4 + P2.6–P2.9; only P2.5 query-side remains, deferred to P3 reporting), and `dotnet test` is green (282/286 passing).
 
-### P3 — Reporting endpoints (Phase 4 close-out)
-- P3.1 `ReportsController`: `GET /api/reports/assets-by-status`, `GET /api/reports/assignments-by-department`, `GET /api/reports/warranty-expiring`
-- P3.2 `DashboardController`: role-scoped `GET /api/dashboard/summary`
-- P3.3 Paging for `GetIssuesHandler` (push `Skip/Take` into `IAssetIssueRepository`)
-- P3.4 Integration tests for every controller action (assign→return cycle, role-based 403/404/409)
+### P3 — Reporting endpoints (Phase 4 close-out) ✅ **Pass C complete**
+- ✅ P3.1 `ReportsController`: `GET /api/reports/assets-by-status`, `GET /api/reports/assignments-by-department`, `GET /api/reports/warranty-expiring?withinDays=30` — committed `ceb8214`, `4fb9d7b`, `9b90135`
+- ✅ P3.2 `DashboardController`: role-scoped `GET /api/dashboard/summary` (`all`/`team`/`self`/`unknown`) — committed `a3e0686`
+- ✅ P3.3 Paging for `GetIssuesHandler` (push `Skip/Take` into `IAssetIssueRepository`) — audited in Pass C6; was already in place via `GetFilteredPagedAsync` + `GetFilteredCountAsync`. No code change.
+- ✅ P3.4 Integration tests for every controller action — 23 controller integration tests added in Pass C7 (Reports × 7, Dashboard × 6, Assignments × 10). 200/401/403 paths covered per role.
+
+### P2.5 — Manager-of-own-team auth (Pass C5)
+- ✅ P2.5 Loosened `GetTeamAssignmentsHandler` from Admin-only to "Manager-of-own-team OR Admin/Auditor". Employee → 403. New `AssignmentsController` with `GET /team/{managerId:guid}` — committed `8b661c7`. 6 new authorization tests + the existing 3 data-shape tests.
 
 ### P4 — Angular foundation (Phase 5 first half)
 - P4.1 `core/` services: `AuthService`, `ApiService`, `JwtInterceptor`, `ErrorInterceptor`, `AuthGuard`, `RoleGuard`
@@ -283,12 +290,13 @@ These need to be fixed regardless of which phase we pick up next.
 | P0 — API trunk | ✅ done | All 8 items complete; 4 controller integration tests green |
 | P1 — Auth + RBAC | 2 | JWT + Identity is the largest single chunk of remaining backend work |
 | P2 — Data-model reconciliation | 1.5 | mostly migrations + entity extensions, with regression risk on existing handlers |
-| P3 — Reporting + paging + remaining controller tests | 1 | |
+| P3 — Reporting + paging + remaining controller tests | ✅ done | Pass C complete (8 commits, C1–C8). 23 new controller integration tests. |
 | P4 — Angular foundation | 3 | Auth, shell, dashboard, assets feature |
 | P5 — Angular completion | 3 | Remaining features + shared components + coverage |
 | P6 — CI/CD (manual triggers, build-only CD, no deploy) | 0.5 | `workflow_dispatch` for both; documented in README |
 | P7 — Polish | 0.5 | |
-| **Total remaining** | **~12.5 days (~2.5 weeks)** | Down from 15 — P0.0 fully closed (saves ~2 days), P0 trunk closed (saves ~1.5 days) |
+| P3 — Reporting + paging + remaining controller tests | ✅ done | Passes C1–C8 complete; 8 commits; 345 tests passing |
+| **Total remaining** | **~10 days (~2 weeks)** | Down from 12.5 — Pass C closed (saves ~1 day reporting + 1 day P2.5 wiring). Phase 4 surface now ~85% complete; next chunk is the Angular foundation (P4) which is genuinely a fresh 3-day task. |
 
 ---
 
@@ -300,4 +308,4 @@ These need to be fixed regardless of which phase we pick up next.
 4. Keep this file in the same commit as the code change it describes whenever practical — the status doc should never lie about the code that's in `main`.
 5. **Workflow trigger rule:** CI and CD run **only** on manual `workflow_dispatch`. Before merging any PR, manually trigger CI on the PR branch (Actions → CI → Run workflow → ref = PR branch). Before any production deploy, manually trigger CD with `environment=production` and `ref=main`. Log successful runs in `docs/RUNLOG.md` (a new file) with date, ref, and outcome.
 
-Last reviewed against: commit on branch `develop` (HEAD as of this session).
+Last reviewed against: Pass C (C1–C8) on `main` (HEAD as of this session).
