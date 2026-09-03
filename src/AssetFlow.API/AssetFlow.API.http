@@ -131,6 +131,15 @@ Accept: application/json
 
 ###
 
+### --- Reports: assets-by-status (P3.1.a) ---
+# Returns one row per AssetStatus (Available / Assigned / UnderMaintenance
+# / Retired / Disposed). Zero-count statuses are included so the chart
+# legend is complete. Admin or Auditor only.
+GET {{AssetFlow.API_HostAddress}}/api/reports/assets-by-status
+Accept: application/json
+
+###
+
 ### --- OpenAPI spec (Development only) ---
 
 GET {{AssetFlow.API_HostAddress}}/openapi/v1.json
