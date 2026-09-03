@@ -176,6 +176,17 @@ Accept: application/json
 
 ###
 
+### --- Assignments: team assignments (P2.5 wiring, Pass C5) ---
+# Active assignments held by the direct reports of {managerId}.
+# Authorization: Admin / Auditor can query any manager; Manager can
+# only query their own team (their linked Employee.Id must equal
+# {managerId}); Employee gets 403. Replace {managerId} with a real
+# Employee.Id that has UserId->EmployeeId linkage for Manager tests.
+GET {{AssetFlow.API_HostAddress}}/api/assignments/team/{{managerId}}
+Accept: application/json
+
+###
+
 ### --- OpenAPI spec (Development only) ---
 
 GET {{AssetFlow.API_HostAddress}}/openapi/v1.json

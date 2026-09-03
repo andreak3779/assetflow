@@ -12,10 +12,18 @@ namespace AssetFlow.Application.Handlers;
 /// (find the manager's reports) and <see cref="IAssetAssignmentRepository.GetActiveByEmployeeIdsAsync"/>
 /// (fetch their active assignments in one query).
 ///
-/// Authorization: caller must be an Admin (P2.5). The full
-/// "Manager can only view their own team's assignments" rule lands in
-/// P1.1 once ApplicationUser.EmployeeId is wired to resolve the
-/// caller's Employee row.
+/// Authorization rules (P2.5 wiring — was Admin-only, now manager-of-own-team
+/// OR Admin / Auditor):
+///   - **Admin / Auditor** — any <c>ManagerId</c> (Auditor is read-only across
+///     the whole org; Admin is full access).
+///   - **Manager** — only their own team. The caller's
+///     <c>IUserContext.UserId</c> must resolve to an <c>Employee</c> whose
+///     <c>Id</c> matches <c>request.ManagerId</c>. Anyone else throws
+///     <see cref="UnauthorizedAccessException"/> (mapped to 403 by the
+///     controller's exception pipeline).
+///   - **Employee / unauthenticated** — <see cref="UnauthorizedAccessException"/>
+///     (controller-level <c>[Authorize]</c> returns 401 for the anonymous
+///     case before the handler runs).
 /// </summary>
 public class GetTeamAssignmentsHandler : IRequestHandler<GetTeamAssignmentsQuery, IReadOnlyList<AssetAssignmentDto>>
 {
@@ -31,9 +39,27 @@ public class GetTeamAssignmentsHandler : IRequestHandler<GetTeamAssignmentsQuery
     public async Task<IReadOnlyList<AssetAssignmentDto>> Handle(
         GetTeamAssignmentsQuery request, CancellationToken cancellationToken)
     {
-        if (!_userContext.Roles.Contains(UserRole.Admin))
-            throw new UnauthorizedAccessException(
-                "GetTeamAssignments requires the Admin role until P1.1 wires user-employee linking.");
+        var roles = _userContext.Roles;
+        var isPrivileged = roles.Contains(UserRole.Admin) || roles.Contains(UserRole.Auditor);
+
+        if (!isPrivileged)
+        {
+            // Caller must be a Manager whose linked Employee.Id matches
+            // the requested ManagerId. Anything else (Employee role,
+            // Manager querying a different team, no linked Employee row)
+            // is a 403.
+            if (!roles.Contains(UserRole.Manager))
+                throw new UnauthorizedAccessException(
+                    "GetTeamAssignments requires the Manager, Admin, or Auditor role.");
+
+            var callerUserId = _userContext.RequireUserId();
+            var callerEmployee = await _uow.Employees
+                .GetByUserIdAsync(callerUserId, cancellationToken);
+
+            if (callerEmployee is null || callerEmployee.Id != request.ManagerId)
+                throw new UnauthorizedAccessException(
+                    "A Manager may only fetch their own team's assignments.");
+        }
 
         var directReports = await _uow.Employees
             .GetDirectReportsAsync(request.ManagerId, cancellationToken);

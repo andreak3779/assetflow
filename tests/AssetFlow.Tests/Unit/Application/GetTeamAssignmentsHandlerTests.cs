@@ -10,7 +10,10 @@ using MediatR;
 namespace AssetFlow.Tests.Unit.Application;
 
 /// <summary>
-/// TDD specs for <see cref="GetTeamAssignmentsHandler"/>. P2.5.
+/// TDD specs for <see cref="GetTeamAssignmentsHandler"/>. P2.5 — the
+/// handler was previously Admin-only; Pass C5 loosens that to
+/// "Manager-of-own-team OR Admin / Auditor". These tests pin down the
+/// new authorization rules.
 /// </summary>
 public class GetTeamAssignmentsHandlerTests
 {
@@ -20,12 +23,91 @@ public class GetTeamAssignmentsHandlerTests
     private IRequestHandler<GetTeamAssignmentsQuery, IReadOnlyList<AssetAssignmentDto>> CreateHandler() =>
         new GetTeamAssignmentsHandler(_uow, _userContext);
 
+    // ---------- Authorization ----------
+
     [Fact]
-    public async Task Handle_WhenCallerIsNotAdmin_ShouldThrowUnauthorizedAccessException()
+    public async Task Handle_WhenCallerIsEmployee_ShouldThrowUnauthorizedAccessException()
     {
-        // P2.5: only Admin can run this query until P1.1 wires user-employee
-        // linking. A Manager calling this for someone else's team would
-        // otherwise see data they shouldn't.
+        // Employee role isn't allowed — they should fetch their own
+        // assignments via GET /my (C7), not the team endpoint.
+        _userContext.Roles = new[] { UserRole.Employee };
+
+        var query = new GetTeamAssignmentsQuery(Guid.NewGuid());
+
+        var act = async () => await CreateHandler().Handle(query, default);
+
+        await act.Should().ThrowAsync<UnauthorizedAccessException>()
+            .WithMessage("*Manager, Admin, or Auditor*");
+
+        _uow.Employees.All.Should().BeEmpty("the handler must reject before touching the repo");
+    }
+
+    [Fact]
+    public async Task Handle_WhenCallerIsManager_QueryingOwnTeam_ShouldReturnAssignments()
+    {
+        // Arrange: manager + 2 reports + assignments.
+        var manager = new EmployeeBuilder()
+            .WithEmployeeNumber("EMP-00001")
+            .Build();
+        var reportA = new EmployeeBuilder()
+            .WithEmployeeNumber("EMP-00002")
+            .WithManager(manager.Id)
+            .Build();
+        var reportB = new EmployeeBuilder()
+            .WithEmployeeNumber("EMP-00003")
+            .WithManager(manager.Id)
+            .Build();
+
+        await _uow.Employees.AddAsync(manager);
+        await _uow.Employees.AddAsync(reportA);
+        await _uow.Employees.AddAsync(reportB);
+
+        var activeA = new AssetAssignmentBuilder().ForEmployee(reportA.Id).Build();
+        var activeB = new AssetAssignmentBuilder().ForEmployee(reportB.Id).Build();
+        await _uow.AssetAssignments.AddAsync(activeA);
+        await _uow.AssetAssignments.AddAsync(activeB);
+
+        // Wire the caller's user id to the manager's Employee row.
+        _userContext.UserId = "manager-user-1";
+        _userContext.Roles = new[] { UserRole.Manager };
+        _uow.Employees.UserIdToEmployeeId["manager-user-1"] = manager.Id;
+
+        // Act
+        var result = await CreateHandler().Handle(new GetTeamAssignmentsQuery(manager.Id), default);
+
+        // Assert
+        result.Should().HaveCount(2);
+        result.Select(r => r.Id).Should().BeEquivalentTo(new[] { activeA.Id, activeB.Id });
+    }
+
+    [Fact]
+    public async Task Handle_WhenCallerIsManager_QueryingDifferentTeam_ShouldThrowUnauthorizedAccessException()
+    {
+        // The Manager's linked Employee.Id is "manager.Id", but the
+        // request asks for another manager's team — must reject.
+        var manager = new EmployeeBuilder().WithEmployeeNumber("EMP-00020").Build();
+        var otherManager = new EmployeeBuilder().WithEmployeeNumber("EMP-00021").Build();
+        await _uow.Employees.AddAsync(manager);
+        await _uow.Employees.AddAsync(otherManager);
+
+        _userContext.UserId = "manager-user-1";
+        _userContext.Roles = new[] { UserRole.Manager };
+        _uow.Employees.UserIdToEmployeeId["manager-user-1"] = manager.Id;
+
+        var query = new GetTeamAssignmentsQuery(otherManager.Id);
+
+        var act = async () => await CreateHandler().Handle(query, default);
+
+        await act.Should().ThrowAsync<UnauthorizedAccessException>()
+            .WithMessage("*own team*");
+    }
+
+    [Fact]
+    public async Task Handle_WhenCallerIsManager_WithoutLinkedEmployee_ShouldThrowUnauthorizedAccessException()
+    {
+        // Manager role but no UserId -> EmployeeId link. Should still
+        // 403 rather than leak org-wide assignments.
+        _userContext.UserId = "manager-no-link";
         _userContext.Roles = new[] { UserRole.Manager };
 
         var query = new GetTeamAssignmentsQuery(Guid.NewGuid());
@@ -33,10 +115,57 @@ public class GetTeamAssignmentsHandlerTests
         var act = async () => await CreateHandler().Handle(query, default);
 
         await act.Should().ThrowAsync<UnauthorizedAccessException>()
-            .WithMessage("*Admin role*");
-
-        _uow.Employees.All.Should().BeEmpty("the handler must reject before touching the repo");
+            .WithMessage("*own team*");
     }
+
+    [Fact]
+    public async Task Handle_WhenCallerIsAdmin_QueryingAnyTeam_ShouldReturnAssignments()
+    {
+        // Admin path bypasses the manager-of-own-team check.
+        var manager = new EmployeeBuilder().WithEmployeeNumber("EMP-00030").Build();
+        var report = new EmployeeBuilder()
+            .WithEmployeeNumber("EMP-00031")
+            .WithManager(manager.Id)
+            .Build();
+        await _uow.Employees.AddAsync(manager);
+        await _uow.Employees.AddAsync(report);
+
+        var active = new AssetAssignmentBuilder().ForEmployee(report.Id).Build();
+        await _uow.AssetAssignments.AddAsync(active);
+
+        _userContext.Roles = new[] { UserRole.Admin }; // default user id OK
+
+        var result = await CreateHandler().Handle(new GetTeamAssignmentsQuery(manager.Id), default);
+
+        result.Should().HaveCount(1);
+        result[0].Id.Should().Be(active.Id);
+    }
+
+    [Fact]
+    public async Task Handle_WhenCallerIsAuditor_QueryingAnyTeam_ShouldReturnAssignments()
+    {
+        // Auditor path also bypasses the manager-of-own-team check —
+        // read-only access is sufficient for the team endpoint.
+        var manager = new EmployeeBuilder().WithEmployeeNumber("EMP-00040").Build();
+        var report = new EmployeeBuilder()
+            .WithEmployeeNumber("EMP-00041")
+            .WithManager(manager.Id)
+            .Build();
+        await _uow.Employees.AddAsync(manager);
+        await _uow.Employees.AddAsync(report);
+
+        var active = new AssetAssignmentBuilder().ForEmployee(report.Id).Build();
+        await _uow.AssetAssignments.AddAsync(active);
+
+        _userContext.Roles = new[] { UserRole.Auditor };
+
+        var result = await CreateHandler().Handle(new GetTeamAssignmentsQuery(manager.Id), default);
+
+        result.Should().HaveCount(1);
+        result[0].Id.Should().Be(active.Id);
+    }
+
+    // ---------- Data shape (unchanged from before Pass C5) ----------
 
     [Fact]
     public async Task Handle_WhenManagerHasNoDirectReports_ShouldReturnEmpty()
@@ -58,24 +187,24 @@ public class GetTeamAssignmentsHandlerTests
         // Arrange: a manager with three direct reports, two of whom hold
         // an active assignment each. The third has nothing checked out.
         var manager = new EmployeeBuilder()
-            .WithEmployeeNumber("EMP-00001")
+            .WithEmployeeNumber("EMP-00100")
             .WithFirstName("Mona")
             .Build();
 
         var reportA = new EmployeeBuilder()
-            .WithEmployeeNumber("EMP-00002")
+            .WithEmployeeNumber("EMP-00101")
             .WithManager(manager.Id)
             .Build();
         var reportB = new EmployeeBuilder()
-            .WithEmployeeNumber("EMP-00003")
+            .WithEmployeeNumber("EMP-00102")
             .WithManager(manager.Id)
             .Build();
         var reportC = new EmployeeBuilder()
-            .WithEmployeeNumber("EMP-00004")
+            .WithEmployeeNumber("EMP-00103")
             .WithManager(manager.Id)
             .Build();
         var nonReport = new EmployeeBuilder()
-            .WithEmployeeNumber("EMP-00005")
+            .WithEmployeeNumber("EMP-00104")
             .Build(); // no ManagerId — should NOT be in the team
 
         await _uow.Employees.AddAsync(manager);
@@ -122,9 +251,9 @@ public class GetTeamAssignmentsHandlerTests
     {
         _userContext.Roles = new[] { UserRole.Admin };
 
-        var manager = new EmployeeBuilder().WithEmployeeNumber("EMP-00010").Build();
+        var manager = new EmployeeBuilder().WithEmployeeNumber("EMP-00110").Build();
         var report = new EmployeeBuilder()
-            .WithEmployeeNumber("EMP-00011")
+            .WithEmployeeNumber("EMP-00111")
             .WithManager(manager.Id)
             .Build();
 
