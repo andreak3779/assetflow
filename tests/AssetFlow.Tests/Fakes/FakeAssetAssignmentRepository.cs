@@ -36,6 +36,26 @@ public class FakeAssetAssignmentRepository : IAssetAssignmentRepository
         return Task.FromResult(result);
     }
 
+    public Task<IReadOnlyList<AssetAssignment>> GetActiveByEmployeeIdAsync(
+        Guid employeeId, CancellationToken cancellationToken = default)
+    {
+        IReadOnlyList<AssetAssignment> result = _store
+            .Where(a => a.IsActive && a.EmployeeId == employeeId)
+            .OrderByDescending(a => a.AssignedAt)
+            .ToList();
+        return Task.FromResult(result);
+    }
+
+    public Task<IReadOnlyList<AssetAssignment>> GetAllActiveAsync(
+        CancellationToken cancellationToken = default)
+    {
+        IReadOnlyList<AssetAssignment> result = _store
+            .Where(a => a.IsActive)
+            .OrderByDescending(a => a.AssignedAt)
+            .ToList();
+        return Task.FromResult(result);
+    }
+
     public Task AddAsync(AssetAssignment assignment, CancellationToken cancellationToken = default)
     {
         _store.Add(assignment);

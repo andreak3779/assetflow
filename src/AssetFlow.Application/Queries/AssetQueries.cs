@@ -45,3 +45,20 @@ public record GetDashboardSummaryQuery : IRequest<DashboardSummaryDto>;
 /// need to ask an Admin to run it for them.
 /// </summary>
 public record GetTeamAssignmentsQuery(Guid ManagerId) : IRequest<IReadOnlyList<AssetAssignmentDto>>;
+
+/// <summary>
+/// P3.4 / C7: active assignments held by the caller. The handler
+/// resolves the caller's <c>Employee.Id</c> via
+/// <see cref="IUserContext.UserId"/> -> <c>ApplicationUser.EmployeeId</c>
+/// -> <c>Employee.Id</c>, then queries for that employee's active
+/// assignments. Anonymous callers should never reach the handler —
+/// the controller-level <c>[Authorize]</c> returns 401 first.
+/// </summary>
+public record GetMyAssignmentsQuery : IRequest<IReadOnlyList<AssetAssignmentDto>>;
+
+/// <summary>
+/// P3.4 / C7: every active assignment across the whole org. Admin /
+/// Auditor only — enforced at the controller via
+/// <c>[Authorize(Policy = AuthorizationPolicies.AdminOrAuditor)]</c>.
+/// </summary>
+public record GetAllActiveAssignmentsQuery : IRequest<IReadOnlyList<AssetAssignmentDto>>;

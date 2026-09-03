@@ -187,6 +187,23 @@ Accept: application/json
 
 ###
 
+### --- Assignments: my assignments (P3.4 / Pass C7) ---
+# The caller's own currently-active assignments. Resolves the
+# caller's Employee.Id from their Identity user id. Any
+# authenticated user. Empty list (not 404) when the caller has no
+# Employee link.
+GET {{AssetFlow.API_HostAddress}}/api/assignments/my
+Accept: application/json
+
+###
+
+### --- Assignments: all active (P3.4 / Pass C7) ---
+# Every active assignment across the org. Admin / Auditor only.
+GET {{AssetFlow.API_HostAddress}}/api/assignments
+Accept: application/json
+
+###
+
 ### --- OpenAPI spec (Development only) ---
 
 GET {{AssetFlow.API_HostAddress}}/openapi/v1.json

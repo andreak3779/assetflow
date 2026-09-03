@@ -39,10 +39,40 @@ public class AssetAssignmentRepository : IAssetAssignmentRepository
         if (ids.Count == 0)
             return Array.Empty<AssetAssignment>();
 
-        return await _db.AssetAssignments
+        // P3.4 / C7: we used to OrderByDescending(a => a.AssignedAt) at
+        // the SQL store. SQLite can't translate DateTimeOffset in ORDER
+        // BY, so the query failed at runtime. Order in-memory — the
+        // per-team/per-employee list is bounded (single-team or single-
+        // employee queries), so the cost is negligible. Cosmos is fine
+        // with the in-memory order too (the rows already came back).
+        var rows = await _db.AssetAssignments
             .Where(a => a.ReturnedAt == null && ids.Contains(a.EmployeeId))
-            .OrderByDescending(a => a.AssignedAt)
             .ToListAsync(cancellationToken);
+        return rows.OrderByDescending(a => a.AssignedAt).ToList();
+    }
+
+    public async Task<IReadOnlyList<AssetAssignment>> GetActiveByEmployeeIdAsync(
+        Guid employeeId, CancellationToken cancellationToken = default)
+    {
+        // Single-employee shape of GetActiveByEmployeeIdsAsync — avoids
+        // the list round-trip for the caller's own assignments. P3.4 / C7.
+        // Ordered in-memory (see GetActiveByEmployeeIdsAsync comment).
+        var rows = await _db.AssetAssignments
+            .Where(a => a.ReturnedAt == null && a.EmployeeId == employeeId)
+            .ToListAsync(cancellationToken);
+        return rows.OrderByDescending(a => a.AssignedAt).ToList();
+    }
+
+    public async Task<IReadOnlyList<AssetAssignment>> GetAllActiveAsync(
+        CancellationToken cancellationToken = default)
+    {
+        // P3.4 / C7: every active assignment across the whole org.
+        // Used by the Admin/Auditor `GET /api/assignments` endpoint.
+        // Ordered in-memory (see GetActiveByEmployeeIdsAsync comment).
+        var rows = await _db.AssetAssignments
+            .Where(a => a.ReturnedAt == null)
+            .ToListAsync(cancellationToken);
+        return rows.OrderByDescending(a => a.AssignedAt).ToList();
     }
 
     public async Task<IReadOnlyDictionary<Guid, int>> GetActiveCountsByEmployeeIdsAsync(

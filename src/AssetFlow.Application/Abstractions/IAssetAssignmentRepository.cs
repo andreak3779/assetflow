@@ -23,6 +23,27 @@ public interface IAssetAssignmentRepository
     /// </summary>
     Task<IReadOnlyDictionary<Guid, int>> GetActiveCountsByEmployeeIdsAsync(
         IEnumerable<Guid> employeeIds, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// P3.4 / C7: active assignments for a single employee. Backed by
+    /// the same Cosmos-friendly <c>ReturnedAt == null</c> filter as
+    /// <see cref="GetActiveByEmployeeIdsAsync"/>; we expose the
+    /// single-employee shape so <c>GET /api/assignments/my</c> doesn't
+    /// have to round-trip a list-shaped call when the caller is one
+    /// employee.
+    /// </summary>
+    Task<IReadOnlyList<AssetAssignment>> GetActiveByEmployeeIdAsync(
+        Guid employeeId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// P3.4 / C7: every active assignment across the whole org.
+    /// Admin / Auditor-only endpoint (<c>GET /api/assignments</c>);
+    /// the controller-level policy enforces the role gate, the handler
+    /// just returns the data.
+    /// </summary>
+    Task<IReadOnlyList<AssetAssignment>> GetAllActiveAsync(
+        CancellationToken cancellationToken = default);
+
     Task AddAsync(AssetAssignment assignment, CancellationToken cancellationToken = default);
     void Update(AssetAssignment assignment);
 }
