@@ -510,7 +510,7 @@ dotnet add package FluentValidation.DependencyInjectionExtensions
 - [ ] `CreateMaintenanceRecordDto.cs` (request)
 - [ ] `AssetIssueDto.cs`
 - [ ] `CreateAssetIssueDto.cs` (request)
-- [ ] `VendorDto.cs`, `CreateVendorDto.cs`, `UpdateVendorDto.cs`
+- [x] `VendorDto.cs`, `CreateVendorDto.cs`, `UpdateVendorDto.cs`
 - [ ] `DashboardSummaryDto.cs` — TotalAssets, AssignedCount, AvailableCount, UnderMaintenanceCount, OpenIssuesCount, WarrantyExpiringCount
 - [ ] `PagedResultDto<T>.cs` — Items, TotalCount, Page, PageSize
 
@@ -524,7 +524,7 @@ dotnet add package FluentValidation.DependencyInjectionExtensions
 - [ ] `CreateAssetIssueCommand` → returns `Guid`
 - [ ] `UpdateIssueStatusCommand` → returns `bool`
 - [ ] `CreateVendorCommand` → returns `Guid`
-- [ ] `UpdateVendorCommand` → returns `bool`
+- [x] `UpdateVendorCommand` → returns `bool`
 - [ ] `CreateEmployeeCommand` → returns `Guid`
 
 **Queries** (`AssetFlow.Application/Queries/`)
@@ -647,9 +647,9 @@ dotnet add package Microsoft.AspNetCore.Authentication.JwtBearer
 - [ ] `AuthController` — `POST /api/auth/login`, `POST /api/auth/refresh`
 - [ ] `AssetsController` — CRUD + assign + return + history
 - [ ] `AssignmentsController` — `GET` with role-scoped variants (`/my`, `/team`, `/all`)
-- [ ] `MaintenanceController` — CRUD for maintenance records
+- [x] `MaintenanceController` — POST + PUT for maintenance records (Admin only; P2 close-out)
 - [ ] `IssuesController` — submit + status updates
-- [ ] `VendorsController` — CRUD (Admin only for writes)
+- [x] `VendorsController` — GET (authed) + POST/PUT (Admin); P2 close-out added the writes
 - [ ] `CategoriesController` — `GET` all (public to authed users), `POST`/`PUT` Admin only
 - [ ] `EmployeesController` — Admin/Manager reads; Admin writes
 - [ ] `DashboardController` — role-scoped summary

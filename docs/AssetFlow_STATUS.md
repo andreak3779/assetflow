@@ -12,11 +12,11 @@
 |---|---|---|---|---|
 | 0 | Foundation & Setup | Planned | **Mostly done** (solution, projects, deps, Angular scaffold, README, `.gitignore`) | ~85% |
 | 1 | Domain Layer | Planned | **Closed (Pass B complete)** — all plan entities + value objects + exceptions + interfaces + builders exist; `MaintenanceType`, `IssuePriority`, `UserRole` enums landed; org structure (`Employee.DepartmentId`/`ManagerId`, `Department.ManagerId`) and `AssetIssue`/`MaintenanceRecord` extensions landed; `DomainException` base added | ~100% |
-| 2 | Application Layer | Planned | **Substantially done** — DTOs, commands, queries, handlers, validators, pipeline behaviour all in place. Commands now derive operator identity from `IUserContext` (P1.5). Maintenance + Issue creation record `LoggedByUserId` / `ReportedByEmployeeId` for audit. | ~95% |
+| 2 | Application Layer | Planned | **Substantially done** — DTOs, commands, queries, handlers, validators, pipeline behaviour all in place. Commands now derive operator identity from `IUserContext` (P1.5). Maintenance + Issue creation record `LoggedByUserId` / `ReportedByEmployeeId` for audit. P2 close-out landed `UpdateVendorCommand`/`UpdateVendorDto`/`UpdateVendorHandler`, `UpdateMaintenanceCommand`/`UpdateMaintenanceDto`/`UpdateMaintenanceHandler`, enriched `AssetDetailDto` (active assignment + recent 5 assignments). | ~100% |
 | 3 | Infrastructure Layer | Planned | **Cosmos pivot complete.** DbContext, configurations, repositories, hosted services (bootstrap + seed) all in place. Persistence runs against Cosmos DB Emulator with SQLite fallback. Identity split (P1.1) fully wired — `AssetFlowIdentityDbContext` bootstraps its schema in `CosmosBootstrapper.EnsureCreatedAsync` so the SQLite test path no longer silently misses Identity tables. | ~95% |
-| 4 | API Layer | Planned | **Mostly done (Pass C complete)** — `Program.cs` wires DI + JWT bearer + policies; 10 controllers ship (`AuthController`, `AssetsController`, `AssignmentsController`, `MaintenanceController`, `IssuesController`, `VendorsController`, `CategoriesController`, `DepartmentsController`, `EmployeesController`, `ReportsController`, `DashboardController`); global exception middleware maps every exception type to the right status code; OpenAPI spec served in Dev; 23 controller integration tests cover 200/401/403 paths. | ~85% |
+| 4 | API Layer | Planned | **Mostly done (Pass C complete)** — `Program.cs` wires DI + JWT bearer + policies; 10 controllers ship (`AuthController`, `AssetsController`, `AssignmentsController`, `MaintenanceController`, `VendorsController`, `CategoriesController`, `DepartmentsController`, `EmployeesController`, `ReportsController`, `DashboardController`); global exception middleware maps every exception type to the right status code; OpenAPI spec served in Dev; 23 controller integration tests cover 200/401/403 paths. P2 close-out added `POST /api/vendors`, `PUT /api/vendors/{id}`, `POST /api/maintenance`, `PUT /api/maintenance/{id}` (Admin-only writes). `IssuesController` still pending (deferred to P5). | ~85% |
 | 5 | Angular Frontend | Planned | **Skeleton only** — `app.ts` shell, router + NgRx providers wired, **no features, no auth, no components, no specs** | ~5% |
-| 6 | Unit & Integration Tests | Planned | **Backend green: 345 tests passing, 4 intentional skips.** Domain + handler + validator + integration coverage complete. **23 controller integration tests added (Pass C7)** covering Reports/Dashboard/Assignments with role-based 401/403 paths. No Angular tests yet. | ~90% |
+| 6 | Unit & Integration Tests | Planned | **Backend green: 374 tests passing, 4 intentional skips.** Domain + handler + validator + integration coverage complete. **23 controller integration tests added (Pass C7)** covering Reports/Dashboard/Assignments with role-based 401/403 paths. P2 close-out added 29 new tests (handler coverage for `UpdateVendor`, `UpdateMaintenance`, and `GetAssetByIdHandler` enrichment). No Angular tests yet. | ~90% |
 | 7 | CI/CD | Planned | **Not started** — no `.github/workflows/`. **Triggers are `workflow_dispatch` only** (manual run) per project decision — PRs do not auto-validate | 0% |
 | 8 | README & Polish | Planned | **Mostly done** — README has stack table + badges + branching strategy. No architecture diagram, no live demo link, no screenshots. | ~50% |
 
@@ -60,15 +60,11 @@ A working API can boot the host (`dotnet run` in `src/AssetFlow.API`) and serve 
 - ✅ Domain unit tests for every entity (see `tests/AssetFlow.Tests/Unit/Domain/`)
 
 ### Phase 2 — Application Layer
-- ✅ All DTOs in plan: `AssetDto`, `AssetDetailDto`, `AssetAssignmentDto`, `AssignAssetDto`, `MaintenanceRecordDto`, `CreateMaintenanceRecordDto`, `AssetIssueDto`, `CreateAssetIssueDto`, `VendorDto`, `EmployeeDto`, `CategoryDto`, `DepartmentDto`, `DashboardSummaryDto`, `PagedResultDto<T>`
-- 🟡 Plan also called for `UpdateVendorDto` and a more detailed `AssetDetailDto` (active assignment + last 5 history rows) — neither implemented
-- ✅ All commands: `CreateAssetCommand`, `UpdateAssetCommand`, `AssignAssetCommand`, `ReturnAssetCommand`, `CreateMaintenanceRecordCommand`, `CompleteMaintenanceCommand`, `CreateAssetIssueCommand`, `UpdateIssueStatusCommand`, `CreateVendorCommand`, `CreateEmployeeCommand`
-- 🟡 Plan also called for `UpdateVendorCommand` — not implemented
-- ✅ All queries in plan: `GetMyAssignmentsQuery`, `GetTeamAssignmentsQuery`, `GetAllActiveAssignmentsQuery`, `GetAssetsByStatusReportQuery`, `GetWarrantyExpiringReportQuery`, `GetAssignmentsByDepartmentReportQuery`, `GetDashboardSummaryQuery`, `GetAssetHistoryQuery`, `GetMaintenanceRecordsQuery`. Still missing: `GetAssetHistoryQuery`, `GetMaintenanceRecordsQuery` (no consumers yet — defer until P5).
-- ✅ Handlers: one class per command/query in plan
-- 🟡 Plan called for an `UpdateMaintenanceHandler` (PUT `/api/maintenance/{id}`) — missing
-- ✅ FluentValidation validators for every command and the two paged queries (`GetAssetsQuery`, `GetIssuesQuery`)
-- 🟡 Plan also called for a `CreateMaintenanceRecordValidator` rule "ScheduledDate not in past" — current validator has no date rule (consistent with the simplified schema)
+- ✅ All DTOs in plan: `AssetDto`, `AssetDetailDto`, `AssetAssignmentDto`, `AssignAssetDto`, `MaintenanceRecordDto`, `CreateMaintenanceRecordDto`, `UpdateMaintenanceDto`, `AssetIssueDto`, `CreateAssetIssueDto`, `VendorDto`, `UpdateVendorDto`, `EmployeeDto`, `CategoryDto`, `DepartmentDto`, `DashboardSummaryDto`, `PagedResultDto<T>`. `AssetDetailDto` enriched with `ActiveAssignment` + `RecentAssignments` (cap 5) so the UI detail page loads in one round-trip.
+- ✅ All commands: `CreateAssetCommand`, `UpdateAssetCommand`, `AssignAssetCommand`, `ReturnAssetCommand`, `CreateMaintenanceRecordCommand`, `CompleteMaintenanceCommand`, `UpdateMaintenanceCommand`, `CreateAssetIssueCommand`, `UpdateIssueStatusCommand`, `CreateVendorCommand`, `UpdateVendorCommand`, `CreateEmployeeCommand`
+- ✅ All queries in plan: `GetMyAssignmentsQuery`, `GetTeamAssignmentsQuery`, `GetAllActiveAssignmentsQuery`, `GetAssetsByStatusReportQuery`, `GetWarrantyExpiringReportQuery`, `GetAssignmentsByDepartmentReportQuery`, `GetDashboardSummaryQuery`. `GetAssetHistoryQuery`, `GetMaintenanceRecordsQuery` still deferred to P5 (no consumers yet).
+- ✅ Handlers: one class per command/query in plan, including `UpdateVendorHandler` and `UpdateMaintenanceHandler` (P2 close-out)
+- ✅ FluentValidation validators for every command and the two paged queries (`GetAssetsQuery`, `GetIssuesQuery`). `CreateMaintenanceRecordValidator` enforces the "ScheduledDate not in past" rule.
 - ✅ `ValidationPipelineBehavior<,>` registered globally, with DI smoke test
 - ✅ `ApplicationServiceExtensions.AddApplicationServices` helper
 
@@ -89,7 +85,7 @@ A working API can boot the host (`dotnet run` in `src/AssetFlow.API`) and serve 
 ### Phase 4 — API Layer
 - ✅ `AuthController` (`POST /api/auth/login`, `POST /api/auth/refresh`) — committed `98e9c89`
 - ✅ `AssetsController` (6 endpoints — list paged, get-by-id, create, update, assign, return)
-- ✅ `MaintenanceController`, `IssuesController`, `VendorsController`, `CategoriesController`, `DepartmentsController`, `EmployeesController` (CRUD stubs)
+- ✅ `MaintenanceController` (POST, PUT — Admin only; P2 close-out), `VendorsController` (GET, POST, PUT — P2 close-out), `CategoriesController`, `DepartmentsController`, `EmployeesController`. `IssuesController` still pending — deferred to P5.
 - ✅ `ReportsController` — `GET /api/reports/assets-by-status`, `GET /api/reports/warranty-expiring?withinDays=30`, `GET /api/reports/assignments-by-department` (P3.1, Pass C1–C3)
 - ✅ `DashboardController` — `GET /api/dashboard/summary` with role-scoping (`all`/`team`/`self`/`unknown`) (P3.2, Pass C4)
 - ✅ `AssignmentsController` — `GET /api/assignments/my`, `GET /api/assignments/team/{managerId}`, `GET /api/assignments` (P2.5 + P3.4, Pass C5 + C7)
