@@ -94,4 +94,64 @@ public class GetAssetByIdHandlerTests
         result.Should().NotBeNull();
         result!.Status.Should().Be(AssetStatus.Assigned);
     }
+
+    [Fact]
+    public async Task Handle_WhenAssetHasNoAssignments_ShouldReturnNullActiveAndEmptyRecent()
+    {
+        var asset = new AssetBuilder().WithTag("AST-00040").Build();
+        await _uow.Assets.AddAsync(asset);
+
+        var result = await CreateHandler().Handle(new GetAssetByIdQuery(asset.Id), default);
+
+        result.Should().NotBeNull();
+        result!.ActiveAssignment.Should().BeNull();
+        result.RecentAssignments.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Handle_WhenAssetHasActiveAssignment_ShouldPopulateActiveAssignment()
+    {
+        var asset = new AssetBuilder().WithTag("AST-00041").Build();
+        await _uow.Assets.AddAsync(asset);
+        var active = new AssetAssignmentBuilder()
+            .ForAsset(asset.Id)
+            .WithNotes("rolling assignment")
+            .Build();
+        await _uow.AssetAssignments.AddAsync(active);
+
+        var result = await CreateHandler().Handle(new GetAssetByIdQuery(asset.Id), default);
+
+        result.Should().NotBeNull();
+        result!.ActiveAssignment.Should().NotBeNull();
+        result.ActiveAssignment!.Id.Should().Be(active.Id);
+        result.ActiveAssignment!.IsActive.Should().BeTrue();
+        result.RecentAssignments.Should().ContainSingle(a => a.Id == active.Id);
+    }
+
+    [Fact]
+    public async Task Handle_WhenAssetHasManyAssignments_ShouldReturnAtMostRecentLimit()
+    {
+        var asset = new AssetBuilder().WithTag("AST-00042").Build();
+        await _uow.Assets.AddAsync(asset);
+        // 6 closed assignments + 1 active => 7 total, should be capped to 5.
+        for (var i = 0; i < 6; i++)
+        {
+            var closed = new AssetAssignmentBuilder()
+                .ForAsset(asset.Id)
+                .WithNotes($"history {i}")
+                .BuildClosed();
+            await _uow.AssetAssignments.AddAsync(closed);
+        }
+        var active = new AssetAssignmentBuilder()
+            .ForAsset(asset.Id)
+            .WithNotes("current")
+            .Build();
+        await _uow.AssetAssignments.AddAsync(active);
+
+        var result = await CreateHandler().Handle(new GetAssetByIdQuery(asset.Id), default);
+
+        result.Should().NotBeNull();
+        result!.RecentAssignments.Count.Should().Be(GetAssetByIdHandler.RecentAssignmentLimit);
+        result.ActiveAssignment!.Id.Should().Be(active.Id);
+    }
 }

@@ -14,8 +14,10 @@ public record AssetDto(
     Guid? VendorId);
 
 /// <summary>
-/// Detailed asset representation for single-asset views (includes the
-/// full assignment / maintenance / issue history).
+/// Detailed asset representation for single-asset views. Includes the
+/// currently-active assignment (if any) and the most recent assignment
+/// history (capped at 5) so the UI can render the detail page in one
+/// round-trip. Maintenance / issue history is loaded separately.
 /// </summary>
 public record AssetDetailDto(
     Guid Id,
@@ -30,4 +32,6 @@ public record AssetDetailDto(
     DateTimeOffset? PurchaseDate,
     decimal? PurchaseCost,
     DateOnly? WarrantyExpiry,
-    string? Notes);
+    string? Notes,
+    AssetAssignmentDto? ActiveAssignment,
+    IReadOnlyList<AssetAssignmentDto> RecentAssignments);

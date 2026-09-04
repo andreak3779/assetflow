@@ -21,10 +21,18 @@ public class AssetAssignmentRepository : IAssetAssignmentRepository
 
     public async Task<IReadOnlyList<AssetAssignment>> GetByAssetIdAsync(
         Guid assetId, CancellationToken cancellationToken = default)
-        => await _db.AssetAssignments
+    {
+        // P0.0.7: SQLite cannot translate ORDER BY on DateTimeOffset, so we
+        // fetch un-ordered then sort in memory. Cosmos handles ORDER BY
+        // natively, but the in-memory sort is cheap and consistent across
+        // providers — and it keeps the query result stable for paging.
+        var rows = await _db.AssetAssignments
             .Where(a => a.AssetId == assetId)
-            .OrderByDescending(a => a.AssignedAt)
             .ToListAsync(cancellationToken);
+        return rows
+            .OrderByDescending(a => a.AssignedAt)
+            .ToList();
+    }
 
     public Task<int> GetActiveCountAsync(CancellationToken cancellationToken = default)
         => _db.AssetAssignments.CountAsync(a => a.ReturnedAt == null, cancellationToken);
