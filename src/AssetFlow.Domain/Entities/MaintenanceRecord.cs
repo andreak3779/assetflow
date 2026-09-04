@@ -163,4 +163,38 @@ public class MaintenanceRecord
     {
         Notes = notes;
     }
+
+    /// <summary>
+    /// P2 close-out: updates the freely-editable scheduling fields of a
+    /// maintenance record. Only valid while the record is still
+    /// <see cref="MaintenanceStatus.Scheduled"/> — once work has
+    /// started, finished, or been cancelled the record is sealed for
+    /// auditing purposes. Callers must transition to <c>InProgress</c> /
+    /// <c>Completed</c> / <c>Cancelled</c> through the dedicated
+    /// methods instead.
+    /// </summary>
+    public void UpdateDetails(
+        string title,
+        string description,
+        MaintenanceType type,
+        Guid? vendorId,
+        decimal? cost,
+        DateOnly scheduledDate,
+        string? notes)
+    {
+        if (Status != MaintenanceStatus.Scheduled)
+            throw new InvalidStatusTransitionException(
+                $"Cannot edit a maintenance record in status '{Status}'. Only 'Scheduled' records can be updated.");
+
+        if (string.IsNullOrWhiteSpace(title))
+            throw new ArgumentException("Title cannot be null or empty.", nameof(title));
+
+        Title = title;
+        Description = description;
+        Type = type;
+        VendorId = vendorId;
+        Cost = cost;
+        ScheduledDate = scheduledDate;
+        Notes = notes;
+    }
 }
