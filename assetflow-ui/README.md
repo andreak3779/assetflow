@@ -62,6 +62,11 @@ the `--configuration` flag once a production env is added).
 
 ## Folder layout
 
+The tree below is the **planned** target. Items marked `(planned)`
+don't exist on disk yet; items marked `spec` are red-phase TDD stubs
+(co-located with the implementation they describe) that exist to pin
+behaviour before the implementation lands.
+
 ```
 src/app/
 ├── app.config.ts            # bootstrap providers
@@ -78,6 +83,73 @@ src/app/
     ├── shell/
     ├── dashboard/
     └── assets/
+```
+
+The same structure, as a Mermaid diagram (renders on GitHub, in
+VS Code's Markdown preview, and in any tool that speaks Mermaid):
+
+```mermaid
+---
+title: AssetFlow UI folder layout
+---
+flowchart TB
+    SrcApp["src/app/"]:::root
+    SrcApp --> AppConfig["app.config.ts<br/>bootstrap providers"]:::impl
+    SrcApp --> AppRoutes["app.routes.ts<br/>top-level routes"]:::impl
+    SrcApp --> AppTs["app.ts<br/>root component"]:::impl
+    SrcApp --> Core["core/"]:::dir
+    subgraph CoreSub [" "]
+        direction TB
+        CoreApiTypes["api/types.ts<br/>backend DTO mirrors"]:::impl
+        CoreAuth["auth/"]:::dir
+        subgraph CoreAuthSub [" "]
+            direction TB
+            AuthService["auth.service.ts (planned)"]:::planned
+            AuthInterceptor["auth.interceptor.ts (planned)"]:::planned
+            AuthGuard["auth.guard.ts (planned)"]:::planned
+            AuthSpecs[".spec.ts stubs (red phase)"]:::spec
+        end
+        CoreError["error/"]:::dir
+        subgraph CoreErrorSub [" "]
+            direction TB
+            ErrInterceptor["error.interceptor.ts (planned)"]:::planned
+            ErrService["error.service.ts (planned)"]:::planned
+        end
+    end
+    Core --> CoreApiTypes
+    Core --> CoreAuth
+    Core --> CoreError
+    SrcApp --> Features["features/"]:::dir
+    subgraph FeaturesSub [" "]
+        direction TB
+        FeatAuth["auth/login (planned)"]:::planned
+        FeatShell["shell (planned)"]:::planned
+        FeatDashboard["dashboard/"]:::dir
+        FeatDashboard --> DashSpec["dashboard.component.spec.ts (red phase)"]:::spec
+        FeatAssets["assets (planned)"]:::planned
+    end
+    Features --> FeatAuth
+    Features --> FeatShell
+    Features --> FeatDashboard
+    Features --> FeatAssets
+    SrcApp --> Shared["shared/"]:::dir
+    subgraph SharedSub [" "]
+        direction TB
+        SharedRole["models/role.ts<br/>Role hierarchy helpers"]:::impl
+    end
+    Shared --> SharedRole
+    SrcApp -.-> Store["store/<br/>NgRx feature stores (planned, not on disk)"]:::planned
+    subgraph Legend [" "]
+        direction LR
+        L1["implemented (on disk)"]:::impl
+        L2["spec stub (red phase TDD)"]:::spec
+        L3["planned, not on disk"]:::planned
+    end
+    classDef root fill:#1f2937,color:#fff,stroke:#0b1220,stroke-width:2px
+    classDef dir fill:#e0e7ff,color:#1e1b4b,stroke:#6366f1,stroke-width:1px
+    classDef impl fill:#d1fae5,color:#065f46,stroke:#10b981,stroke-width:1px
+    classDef spec fill:#fef3c7,color:#78350f,stroke:#f59e0b,stroke-width:1px
+    classDef planned fill:#f3f4f6,color:#6b7280,stroke:#9ca3af,stroke-dasharray: 4 3
 ```
 
 ## Conventions
