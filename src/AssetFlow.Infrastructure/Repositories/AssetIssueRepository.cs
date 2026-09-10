@@ -17,27 +17,35 @@ public class AssetIssueRepository : IAssetIssueRepository
 
     public async Task<IReadOnlyList<AssetIssue>> GetByAssetIdAsync(
         Guid assetId, CancellationToken cancellationToken = default)
-        => await _db.AssetIssues
+    {
+        // OrderBy in memory — see GetFilteredPagedAsync comment.
+        var rows = await _db.AssetIssues
             .Where(i => i.AssetId == assetId)
-            .OrderByDescending(i => i.ReportedAt)
             .ToListAsync(cancellationToken);
+        return rows.OrderByDescending(i => i.ReportedAt).ToList();
+    }
 
     public async Task<IReadOnlyList<AssetIssue>> GetByAssetIdAndStatusAsync(
         Guid assetId,
         AssetIssueStatus status,
         CancellationToken cancellationToken = default)
-        => await _db.AssetIssues
+    {
+        // OrderBy in memory — see GetFilteredPagedAsync comment.
+        var rows = await _db.AssetIssues
             .Where(i => i.AssetId == assetId && i.Status == status)
-            .OrderByDescending(i => i.ReportedAt)
             .ToListAsync(cancellationToken);
+        return rows.OrderByDescending(i => i.ReportedAt).ToList();
+    }
 
     public async Task<IReadOnlyList<AssetIssue>> GetAllAsync(
         AssetIssueStatus? status = null,
         CancellationToken cancellationToken = default)
     {
+        // OrderBy in memory — see GetFilteredPagedAsync comment.
         var q = _db.AssetIssues.AsQueryable();
         if (status.HasValue) q = q.Where(i => i.Status == status.Value);
-        return await q.OrderByDescending(i => i.ReportedAt).ToListAsync(cancellationToken);
+        var rows = await q.ToListAsync(cancellationToken);
+        return rows.OrderByDescending(i => i.ReportedAt).ToList();
     }
 
     public async Task<IReadOnlyList<AssetIssue>> GetFilteredPagedAsync(
@@ -47,18 +55,24 @@ public class AssetIssueRepository : IAssetIssueRepository
         int pageSize,
         CancellationToken cancellationToken = default)
     {
-        // The Cosmos EF provider translates this Where + OrderBy + Skip + Take
-        // combination into a single SQL-like query with offset/limit. The
-        // handler used to load every matching row into memory before paging
-        // (bug #6); the filter and the paging now both happen in the store.
+        // Where + paging happen at the store. The order, however, is
+        // applied in memory because the Cosmos EF provider and SQLite
+        // disagree on DateTimeOffset in ORDER BY: Cosmos handles it
+        // fine, SQLite throws NotSupportedException (same pattern as
+        // AssetAssignmentRepository.GetActiveByEmployeeIdsAsync, P3.4 /
+        // C7). Issues are a low-volume table in this app, so the
+        // in-memory order is acceptable; if it ever isn't, the fix is
+        // to add a database-generated `RowKey` and order on that.
         var q = _db.AssetIssues.AsQueryable();
         if (status.HasValue) q = q.Where(i => i.Status == status.Value);
         if (assetId.HasValue) q = q.Where(i => i.AssetId == assetId.Value);
-        return await q
+
+        var rows = await q.ToListAsync(cancellationToken);
+        return rows
             .OrderByDescending(i => i.ReportedAt)
             .Skip((pageNumber - 1) * pageSize)
             .Take(pageSize)
-            .ToListAsync(cancellationToken);
+            .ToList();
     }
 
     public Task<int> GetFilteredCountAsync(
