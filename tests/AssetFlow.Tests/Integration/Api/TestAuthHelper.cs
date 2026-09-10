@@ -44,10 +44,10 @@ internal static class TestAuthHelper
         loginResp.StatusCode.Should().Be(HttpStatusCode.OK,
             $"test bootstrap: {role} login must succeed; check SeedUserAsync.");
 
-        var tokens = await loginResp.Content.ReadFromJsonAsync<LoginResultDto>();
+        var tokens = await loginResp.Content.ReadJsonAsync<LoginResultDto>();
         tokens.Should().NotBeNull();
         tokens!.AccessToken.Should().NotBeNullOrEmpty();
-        tokens.Roles.Should().Contain(role);
+        tokens.Roles.Should().Contain(role.ToString());
 
         client.DefaultRequestHeaders.Authorization =
             new AuthenticationHeaderValue("Bearer", tokens.AccessToken);

@@ -78,7 +78,7 @@ public class AssetsControllerIntegrationTests : IClassFixture<AssetFlowApiFactor
             new { employeeId });
 
         assignResponse.StatusCode.Should().Be(HttpStatusCode.OK);
-        var assignBody = await assignResponse.Content.ReadFromJsonAsync<AssignResponse>();
+        var assignBody = await assignResponse.Content.ReadJsonAsync<AssignResponse>();
         assignBody!.AssignmentId.Should().NotBeEmpty();
 
         // The asset should now be Assigned in the database, stamped with the
@@ -132,7 +132,7 @@ public class AssetsControllerIntegrationTests : IClassFixture<AssetFlowApiFactor
         var response = await client.GetAsync("/api/assets?pageNumber=1&pageSize=10");
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        var body = await response.Content.ReadFromJsonAsync<PagedAssets>();
+        var body = await response.Content.ReadJsonAsync<PagedAssets>();
         body.Should().NotBeNull();
         // Don't assert a specific count: this test shares the IClassFixture
         // with Assign_then_Return and Create_with_duplicate_tag, both of
@@ -223,7 +223,7 @@ public class AssetsControllerIntegrationTests : IClassFixture<AssetFlowApiFactor
         loginResp.StatusCode.Should().Be(HttpStatusCode.OK,
             "test bootstrap: admin login must succeed; check SeedAdminUserAsync.");
 
-        var tokens = await loginResp.Content.ReadFromJsonAsync<LoginResultDto>();
+        var tokens = await loginResp.Content.ReadJsonAsync<LoginResultDto>();
         tokens.Should().NotBeNull();
         tokens!.AccessToken.Should().NotBeNullOrEmpty();
 

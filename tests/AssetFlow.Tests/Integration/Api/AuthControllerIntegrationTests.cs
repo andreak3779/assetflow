@@ -63,12 +63,12 @@ public class AuthControllerIntegrationTests : IClassFixture<AssetFlowApiFactory>
             new LoginRequestDto(TestEmail, TestPassword));
 
         resp.StatusCode.Should().Be(HttpStatusCode.OK);
-        var body = await resp.Content.ReadFromJsonAsync<LoginResultDto>();
+        var body = await resp.Content.ReadJsonAsync<LoginResultDto>();
         body.Should().NotBeNull();
         body!.AccessToken.Should().NotBeNullOrEmpty();
         body.RefreshToken.Should().NotBeNullOrEmpty();
         body.Email.Should().Be(TestEmail);
-        body.Roles.Should().Contain(UserRole.Admin);
+        body.Roles.Should().Contain(UserRole.Admin.ToString());
         body.AccessTokenExpiresAt.Should().BeAfter(DateTimeOffset.UtcNow);
     }
 
@@ -123,13 +123,13 @@ public class AuthControllerIntegrationTests : IClassFixture<AssetFlowApiFactory>
         var loginResp = await client.PostAsJsonAsync("/api/auth/login",
             new LoginRequestDto(TestEmail, TestPassword));
         loginResp.StatusCode.Should().Be(HttpStatusCode.OK);
-        var first = await loginResp.Content.ReadFromJsonAsync<LoginResultDto>();
+        var first = await loginResp.Content.ReadJsonAsync<LoginResultDto>();
         first.Should().NotBeNull();
 
         var refreshResp = await client.PostAsJsonAsync("/api/auth/refresh",
             new RefreshTokenRequestDto(first!.RefreshToken));
         refreshResp.StatusCode.Should().Be(HttpStatusCode.OK);
-        var second = await refreshResp.Content.ReadFromJsonAsync<LoginResultDto>();
+        var second = await refreshResp.Content.ReadJsonAsync<LoginResultDto>();
         second.Should().NotBeNull();
         second!.RefreshToken.Should().NotBe(first.RefreshToken,
             "refresh must rotate the opaque refresh token");
@@ -151,7 +151,7 @@ public class AuthControllerIntegrationTests : IClassFixture<AssetFlowApiFactory>
         var client = _factory.CreateClient();
         var loginResp = await client.PostAsJsonAsync("/api/auth/login",
             new LoginRequestDto(TestEmail, TestPassword));
-        var tokens = await loginResp.Content.ReadFromJsonAsync<LoginResultDto>();
+        var tokens = await loginResp.Content.ReadJsonAsync<LoginResultDto>();
 
         // Use the issued access token on a (currently-anonymous) lookup
         // endpoint. P1.6 will add [Authorize]; for P1.4 the bearer

@@ -80,6 +80,8 @@ public class AuthTokenIssuer : IAuthTokenIssuer
             AccessTokenExpiresAt: issued.ExpiresAt,
             UserId: user.Id,
             Email: user.Email ?? string.Empty,
-            Roles: roles);
+            // Pass D: LoginResultDto.Roles is string on the wire; the
+            // enum stays internal to the issuer + JWT signing path.
+            Roles: roles.Select(r => r.ToString()).ToArray());
     }
 }

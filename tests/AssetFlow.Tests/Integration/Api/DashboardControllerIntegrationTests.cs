@@ -29,7 +29,7 @@ public class DashboardControllerIntegrationTests : IClassFixture<AssetFlowApiFac
         var resp = await client.GetAsync("/api/dashboard/summary");
 
         resp.StatusCode.Should().Be(HttpStatusCode.OK);
-        var body = await resp.Content.ReadFromJsonAsync<DashboardSummaryDto>();
+        var body = await resp.Content.ReadJsonAsync<DashboardSummaryDto>();
         body.Should().NotBeNull();
         body!.Scope.Should().Be("all");
         body.TotalAssets.Should().BeGreaterThanOrEqualTo(0);
@@ -42,7 +42,7 @@ public class DashboardControllerIntegrationTests : IClassFixture<AssetFlowApiFac
         var resp = await client.GetAsync("/api/dashboard/summary");
 
         resp.StatusCode.Should().Be(HttpStatusCode.OK);
-        var body = await resp.Content.ReadFromJsonAsync<DashboardSummaryDto>();
+        var body = await resp.Content.ReadJsonAsync<DashboardSummaryDto>();
         body.Should().NotBeNull();
         body!.Scope.Should().Be("all");
     }
@@ -57,7 +57,7 @@ public class DashboardControllerIntegrationTests : IClassFixture<AssetFlowApiFac
         var resp = await client.GetAsync("/api/dashboard/summary");
 
         resp.StatusCode.Should().Be(HttpStatusCode.OK);
-        var body = await resp.Content.ReadFromJsonAsync<DashboardSummaryDto>();
+        var body = await resp.Content.ReadJsonAsync<DashboardSummaryDto>();
         body.Should().NotBeNull();
         body!.Scope.Should().Be("unknown");
         body.TotalAssets.Should().Be(0);
@@ -70,7 +70,7 @@ public class DashboardControllerIntegrationTests : IClassFixture<AssetFlowApiFac
         var resp = await client.GetAsync("/api/dashboard/summary");
 
         resp.StatusCode.Should().Be(HttpStatusCode.OK);
-        var body = await resp.Content.ReadFromJsonAsync<DashboardSummaryDto>();
+        var body = await resp.Content.ReadJsonAsync<DashboardSummaryDto>();
         body.Should().NotBeNull();
         body!.Scope.Should().Be("unknown");
         body.TotalAssets.Should().Be(0);
@@ -99,7 +99,7 @@ public class DashboardControllerIntegrationTests : IClassFixture<AssetFlowApiFac
         var resp = await client.GetAsync("/api/dashboard/summary");
 
         resp.StatusCode.Should().Be(HttpStatusCode.OK);
-        var body = await resp.Content.ReadFromJsonAsync<DashboardSummaryDto>();
+        var body = await resp.Content.ReadJsonAsync<DashboardSummaryDto>();
         body.Should().NotBeNull();
         body!.Scope.Should().Be("self");
     }

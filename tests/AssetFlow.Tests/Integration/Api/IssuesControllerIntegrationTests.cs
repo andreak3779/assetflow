@@ -66,17 +66,16 @@ public class IssuesControllerIntegrationTests : IClassFixture<AssetFlowApiFactor
         // Act
         var client = await TestAuthHelper.CreateClientAsAsync(
             _factory, UserRole.Employee, employeeId: employeeId);
-        // Priority is the IssuePriority enum (Low=0, Medium=1, High=2, Critical=3).
-        // The wire format is integer because no JsonStringEnumConverter is
-        // registered globally — adding one would change the contract for
-        // every other DTO. Single-property opt-in is overkill for one DTO.
+        // Pass D: priority is the IssuePriority enum on the wire, but
+        // serialised as its string name (JsonStringEnumConverter is
+        // registered globally). Tests send "High" instead of integer 2.
         var resp = await client.PostAsJsonAsync("/api/issues", new
         {
             assetId,
             reportedByEmployeeId = employeeId,
             title = "Laptop won't boot",
             description = "Pressing the power button does nothing; no LED activity.",
-            priority = 2 // High
+            priority = "High"
         });
 
         // Assert
@@ -84,7 +83,7 @@ public class IssuesControllerIntegrationTests : IClassFixture<AssetFlowApiFactor
         // Controller returns the new issue id as the JSON body. Read the
         // raw Guid instead of a wrapped envelope — matches the wire format
         // of the other create endpoints (Assets, Maintenance).
-        var body = await resp.Content.ReadFromJsonAsync<Guid>();
+        var body = await resp.Content.ReadJsonAsync<Guid>();
         body.Should().NotBeEmpty();
     }
 
@@ -113,7 +112,7 @@ public class IssuesControllerIntegrationTests : IClassFixture<AssetFlowApiFactor
             reportedByEmployeeId = employeeId,
             title = "Phantom issue",
             description = "Filed against a non-existent asset; should 404.",
-            priority = 0 // Low
+            priority = "Low"
         });
 
         resp.StatusCode.Should().Be(HttpStatusCode.NotFound);
@@ -129,7 +128,7 @@ public class IssuesControllerIntegrationTests : IClassFixture<AssetFlowApiFactor
             reportedByEmployeeId = Guid.NewGuid(),
             title = "Anon",
             description = "Should be blocked by [Authorize].",
-            priority = 0 // Low
+            priority = "Low"
         });
 
         resp.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
@@ -212,7 +211,7 @@ public class IssuesControllerIntegrationTests : IClassFixture<AssetFlowApiFactor
         var resp = await client.GetAsync("/api/issues?pageNumber=1&pageSize=10");
 
         resp.StatusCode.Should().Be(HttpStatusCode.OK);
-        var body = await resp.Content.ReadFromJsonAsync<PagedIssues>();
+        var body = await resp.Content.ReadJsonAsync<PagedIssues>();
         body.Should().NotBeNull();
         body!.PageNumber.Should().Be(1);
         body.PageSize.Should().Be(10);

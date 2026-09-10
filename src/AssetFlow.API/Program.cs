@@ -35,7 +35,16 @@ builder.Services.AddJwtAuthentication(jwtSettings);
 builder.Services.AddApplicationServices();
 
 // Controllers — discovered by the framework via the [ApiController] attribute.
-builder.Services.AddControllers();
+// Enums are serialised as their string name on the wire (e.g. "High" not 2).
+// Without this, every consumer (Angular, .http, integration tests) would
+// have to know the underlying integer values, and any reorder of an enum
+// would silently break callers. Pass D coordinated change: the wire
+// format for every enum field is now its ToString() name. The test
+// client mirrors this via TestJson.ReadJsonAsync (the in-tree helper
+// that adds the same converter to the deserialiser).
+builder.Services.AddControllers()
+    .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(
+        new System.Text.Json.Serialization.JsonStringEnumConverter()));
 
 // Cosmos has no relational migrations. The bootstrapper is the equivalent of
 // `db.Database.Migrate()` — it EnsureCreatedAsync()s the database on startup

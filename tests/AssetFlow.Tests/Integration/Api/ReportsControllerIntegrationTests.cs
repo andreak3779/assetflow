@@ -37,7 +37,7 @@ public class ReportsControllerIntegrationTests : IClassFixture<AssetFlowApiFacto
         var resp = await client.GetAsync("/api/reports/assets-by-status");
 
         resp.StatusCode.Should().Be(HttpStatusCode.OK);
-        var body = await resp.Content.ReadFromJsonAsync<AssetsByStatusReportDto>();
+        var body = await resp.Content.ReadJsonAsync<AssetsByStatusReportDto>();
         body.Should().NotBeNull();
         body!.Rows.Should().NotBeNull();
         body.Rows.Should().HaveCountGreaterThanOrEqualTo(2,
@@ -79,7 +79,7 @@ public class ReportsControllerIntegrationTests : IClassFixture<AssetFlowApiFacto
         var resp = await client.GetAsync("/api/reports/warranty-expiring");
 
         resp.StatusCode.Should().Be(HttpStatusCode.OK);
-        var body = await resp.Content.ReadFromJsonAsync<WarrantyExpiringReportDto>();
+        var body = await resp.Content.ReadJsonAsync<WarrantyExpiringReportDto>();
         body.Should().NotBeNull();
         body!.Rows.Should().Contain(r => r.AssetTag == "AST-81101" && r.DaysUntilExpiry == 10);
     }
@@ -115,7 +115,7 @@ public class ReportsControllerIntegrationTests : IClassFixture<AssetFlowApiFacto
         var resp = await client.GetAsync("/api/reports/assignments-by-department");
 
         resp.StatusCode.Should().Be(HttpStatusCode.OK);
-        var body = await resp.Content.ReadFromJsonAsync<AssignmentsByDepartmentReportDto>();
+        var body = await resp.Content.ReadJsonAsync<AssignmentsByDepartmentReportDto>();
         body.Should().NotBeNull();
     }
 

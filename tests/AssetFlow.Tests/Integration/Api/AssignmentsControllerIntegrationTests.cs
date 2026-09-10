@@ -64,7 +64,7 @@ public class AssignmentsControllerIntegrationTests : IClassFixture<AssetFlowApiF
         var resp = await client.GetAsync("/api/assignments/my");
 
         resp.StatusCode.Should().Be(HttpStatusCode.OK);
-        var body = await resp.Content.ReadFromJsonAsync<List<AssetAssignmentDto>>();
+        var body = await resp.Content.ReadJsonAsync<List<AssetAssignmentDto>>();
         body.Should().NotBeNull();
         body!.Should().ContainSingle(a => a.Id == activeAssignmentId);
     }
@@ -126,7 +126,7 @@ public class AssignmentsControllerIntegrationTests : IClassFixture<AssetFlowApiF
         var resp = await client.GetAsync($"/api/assignments/team/{managerId}");
 
         resp.StatusCode.Should().Be(HttpStatusCode.OK);
-        var body = await resp.Content.ReadFromJsonAsync<List<AssetAssignmentDto>>();
+        var body = await resp.Content.ReadJsonAsync<List<AssetAssignmentDto>>();
         body.Should().NotBeNull();
         body!.Should().HaveCountGreaterThanOrEqualTo(1);
     }
@@ -198,7 +198,7 @@ public class AssignmentsControllerIntegrationTests : IClassFixture<AssetFlowApiF
         var resp = await client.GetAsync("/api/assignments");
 
         resp.StatusCode.Should().Be(HttpStatusCode.OK);
-        var body = await resp.Content.ReadFromJsonAsync<List<AssetAssignmentDto>>();
+        var body = await resp.Content.ReadJsonAsync<List<AssetAssignmentDto>>();
         body.Should().NotBeNull();
     }
 
