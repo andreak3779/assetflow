@@ -85,7 +85,8 @@ A working API can boot the host (`dotnet run` in `src/AssetFlow.API`) and serve 
 ### Phase 4 — API Layer
 - ✅ `AuthController` (`POST /api/auth/login`, `POST /api/auth/refresh`) — committed `98e9c89`
 - ✅ `AssetsController` (6 endpoints — list paged, get-by-id, create, update, assign, return)
-- ✅ `MaintenanceController` (POST, PUT — Admin only; P2 close-out), `VendorsController` (GET, POST, PUT — P2 close-out), `CategoriesController`, `DepartmentsController`, `EmployeesController`. `IssuesController` still pending — deferred to P5.
+- ✅ `MaintenanceController` (POST, PUT — Admin only; P2 close-out), `VendorsController` (GET, POST, PUT — P2 close-out), `CategoriesController`, `DepartmentsController`, `EmployeesController`
+- ✅ `IssuesController` (`GET /api/issues`, `POST /api/issues`, `POST /api/issues/{id}/status`) — **Pass D**, `a8b5070`. Closes the last P0.5 / P3 gap. Latent `AssetIssueRepository` `DateTimeOffset` ORDER BY fix shipped in the same commit (SQLite fallback was throwing 500 — same in-memory-order pattern as `AssetAssignmentRepository.GetActiveByEmployeeIdsAsync`, P3.4 / C7)
 - ✅ `ReportsController` — `GET /api/reports/assets-by-status`, `GET /api/reports/warranty-expiring?withinDays=30`, `GET /api/reports/assignments-by-department` (P3.1, Pass C1–C3)
 - ✅ `DashboardController` — `GET /api/dashboard/summary` with role-scoping (`all`/`team`/`self`/`unknown`) (P3.2, Pass C4)
 - ✅ `AssignmentsController` — `GET /api/assignments/my`, `GET /api/assignments/team/{managerId}`, `GET /api/assignments` (P2.5 + P3.4, Pass C5 + C7)
@@ -95,20 +96,22 @@ A working API can boot the host (`dotnet run` in `src/AssetFlow.API`) and serve 
 - ✅ CORS configuration (allow `http://localhost:4200`)
 - 🟡 Swagger UI with JWT support — only `AddOpenApi()` + `MapOpenApi()` are wired; Swashbuckle is not. Dev-only OpenAPI spec at `/openapi/v1.json`.
 - ✅ `WebApplicationFactory<Program>` integration test base + `public partial class Program`
-- ✅ `AssetFlowApiFactory` (Cosmos-or-SQLite probe) + 23 controller integration tests (Pass C7)
+- ✅ `AssetFlowApiFactory` (Cosmos-or-SQLite probe) + **30 controller integration tests** (23 from Pass C7 + 7 from Pass D)
+- ✅ **Pass D coordinated wire change** (`6b97abf`): `JsonStringEnumConverter` registered globally so every enum on the wire is its `ToString()` name (`"High"`, `"Assigned"`, `"Admin"`). `LoginResultDto.Roles` is now `IReadOnlyCollection<string>`; test client uses `TestJson.ReadJsonAsync` to mirror the converter on the deserialiser
 - 🟡 `Program.cs` does call `db.Database.Migrate()` on startup — fine for dev/SQLite, will need a safer strategy for Azure (init container or migration job)
 
 ### Phase 5 — Angular Frontend
 - ✅ Angular 21 standalone app scaffold (router, SCSS, build via `@angular/build:application`)
 - ✅ NgRx 21 (`@ngrx/store`) and Angular Material 21 packages installed
 - ✅ `provideStore()` registered in `app.config.ts`
-- ❌ No `core/` (auth service, interceptors, guards)
-- ❌ No `shared/` (UI components/pipes)
+- ✅ **P4 foundation shipped** (`2c959a2`): DTO mirrors in `core/api/types.ts`; role helpers in `shared/models/role.ts`; failing-on-purpose spec stubs (`auth.service.spec.ts`, `auth.interceptor.spec.ts`, `auth.guard.spec.ts`, `error.interceptor.spec.ts`, `dashboard.component.spec.ts`); design docs in `docs/AssetFlow_P4_Angular_Plan.md` + `AssetFlow_P4_Shell_Design.md` + `AssetFlow_P4_Assets_Design.md`
+- ❌ No real `core/auth` service / interceptor / guard implementations (specs are red-phase stubs only)
+- ❌ No `core/api` HTTP wrapper services (types are mirrors, no clients)
+- ❌ No `shared/` components or pipes (only the role helper model)
 - ❌ No `store/` feature modules (auth, assets, assignments, maintenance, vendors, dashboard)
-- ❌ No `features/` (auth, dashboard, assets, assignments, maintenance, issues, vendors, employees)
+- ❌ No `features/` (auth/login, shell, dashboard, assets, assignments, maintenance, issues, vendors, employees)
 - ❌ No app shell (`mat-sidenav` + role-filtered nav)
-- ❌ No components, no templates, no specs
-- ❌ Empty `app.routes.ts`
+- ❌ `app.routes.ts` populated; not yet wired to the shell + auth guards
 - 🟡 `app.ts` is a placeholder shell with `<h1>AssetFlow</h1>` + `<router-outlet />` — fine, but should be replaced with the `mat-sidenav` layout once auth lands
 
 ### Phase 6 — Tests
@@ -118,7 +121,7 @@ A working API can boot the host (`dotnet run` in `src/AssetFlow.API`) and serve 
 - ✅ `ValidationPipelineBehaviorTests` (unit + DI smoke)
 - ✅ Integration tests: `AssetFlowDbContextTests`, `EfRepositoryTests` (real SQLite temp file via `DbContextFixture`)
 - ✅ Test builders + `FakeUnitOfWork` + `FakeDateTimeProvider` (hand-rolled, deterministic, asserts `SaveChangesCallCount`)
-- ✅ **23 controller / API integration tests (Pass C7):** `ReportsControllerIntegrationTests` (7), `DashboardControllerIntegrationTests` (6), `AssignmentsControllerIntegrationTests` (10). Covers 200 happy paths + 401 anonymous + 403 wrong-role for every endpoint in the new controllers. `TestAuthHelper.CreateClientAsAsync(role, employeeId?)` provides role-based auth setup.
+- ✅ **30 controller / API integration tests:** `AssetsControllerIntegrationTests` (8), `AssignmentsControllerIntegrationTests` (10), `AuthControllerIntegrationTests` (7), `DashboardControllerIntegrationTests` (6), `IssuesControllerIntegrationTests` (7), `ReportsControllerIntegrationTests` (7 — 3 reports × ~2 cases each + auth-shape). Covers 200 happy paths + 401 anonymous + 403 wrong-role + 404 not-found + 409 conflict where applicable. `TestAuthHelper.CreateClientAsAsync(role, employeeId?)` provides role-based auth setup. `TestJson.ReadJsonAsync` mirrors the server's `JsonStringEnumConverter` so test deserialisation matches the wire format.
 - ❌ No Angular tests, no Jest specs
 
 ### Phase 7 — CI/CD
@@ -151,7 +154,7 @@ These need to be fixed regardless of which phase we pick up next.
 5. **`GetDashboardSummaryHandler` field semantics undocumented** — `OpenIssues` counts both `Open` and `InProgress` issues (the SQL filter excludes only `Closed`/`Resolved`). Rename to `ActiveIssues` or document. ✅ **Fixed:** DTO field renamed to `ActiveIssues`; repo method renamed to `GetActiveCountAsync` (filter behaviour is unchanged: Open + InProgress). Tests updated.
 6. **`GetIssuesHandler` pages in memory** — `MaxPageSize` clamp is meaningless if every issue is loaded then `.Skip().Take()` runs in-process. Push paging into `IAssetIssueRepository`. ✅ **Fixed:** added `GetFilteredPagedAsync(status, assetId, page, size)` and `GetFilteredCountAsync(status, assetId)` to `IAssetIssueRepository`; handler now calls both. The `Where + OrderBy + Skip + Take` shape is the one Cosmos EF translates to native offset/limit.
 
-7. **Dead-code interface methods** — `IAssetRepository.GetPagedAsync`, `IAssetAssignmentRepository.GetActiveByEmployeeIdAsync`, the `GetByIdAsync` on lookup repositories. Either use them or remove them. ✅ **Fixed (partial):** removed `IAssetRepository.GetPagedAsync` (replaced by `GetFilteredPagedAsync`) and `IAssetAssignmentRepository.GetActiveByEmployeeIdAsync` (no callers). Kept `GetByIdAsync` on the lookup repositories (`Vendor`/`Category`/`Department`/`Employee`) because P0.5 controllers need them. If the P0.5 controllers don't materialise, do a second pass to remove them then.
+7. **Dead-code interface methods** — `IAssetRepository.GetPagedAsync`, `IAssetAssignmentRepository.GetActiveByEmployeeIdAsync`, the `GetByIdAsync` on lookup repositories. Either use them or remove them. ✅ **Fixed:** removed `IAssetRepository.GetPagedAsync` (replaced by `GetFilteredPagedAsync`) and `IAssetAssignmentRepository.GetActiveByEmployeeIdAsync` (no callers). The `GetByIdAsync` methods on `IVendorRepository` / `ICategoryRepository` / `IDepartmentRepository` / `IEmployeeRepository` are now used by the controllers and `EmployeeRepository` so they stay.
 8. **`AssetAssignment.Return` uses `InvalidOperationException`** — every other domain transition throws a named domain exception. Add a `DomainException` base + `AssignmentAlreadyReturnedException`. ✅ **Fixed:** added `DomainException` abstract base; refactored the four existing domain exceptions to derive from it; added `AssignmentAlreadyReturnedException`; `AssetAssignment.Return` now throws it. The P0.2 middleware can map the whole `DomainException` hierarchy to 409 Conflict with one clause.
 9. **`Employee.EmployeeID` (capital ID) C#-idiom violation** — rename to `Id` and let `EmployeeConfiguration` continue mapping the column. ✅ **Fixed:** renamed to `Id` across the entity, `EmployeeConfiguration`, `EmployeeRepository`, `FakeEmployeeRepository`, `CreateEmployeeHandler`, and all tests. The Cosmos document JSON now uses `"id"` (the C# name verbatim on the document provider). A real migration path would add a `JsonPropertyName("EmployeeID")` mapping, but for a portfolio app with no pre-existing data the clean rename wins.
 10. **No `appsettings.json` default connection string** — first clone → first `dotnet run` → `InvalidOperationException`. ✅ **Fixed:** the Cosmos DB Emulator's well-known key is now committed to both `appsettings.json` and `appsettings.Development.json` so `dotnet run` works on a fresh clone. Production environments must override `ConnectionStrings__AssetFlowDb` via env var or Key Vault (out of scope — no production deploy).
@@ -229,19 +232,24 @@ These need to be fixed regardless of which phase we pick up next.
 - ✅ P2.2 Extend `Employee` with `DepartmentId` + `ManagerId` (self-ref), add `Department.ManagerId`, update `EmployeeConfiguration` (self-ref `Restrict`)
 - ✅ P2.3 Extend `AssetIssue` with `Title`, `Priority`, `ReportedByEmployeeId` (Guid FK), `ResolvedByUserId` — commit `4fc32f4`
 - ✅ P2.4 Extend `MaintenanceRecord` with `Type`, `Title`, `ScheduledDate`, `CompletedDate`, `Cost`, `LoggedByUserId`, `VendorId`, `Notes` + `InProgress` state — commit `31a7bb8`. Audit #4 closed (cancel forbidden from InProgress)
-- 🟡 P2.5 Add `IEmployeeRepository.GetDirectReportsAsync(managerId)` + handler (`GetTeamAssignmentsHandler`) — schema-side ready (`Employee.ManagerId` is mapped), query-side deferred to P3/P5 reporting
+- ✅ P2.5 Add `IEmployeeRepository.GetDirectReportsAsync(managerId)` + handler (`GetTeamAssignmentsHandler`) — **closed in Pass C5** (`8b661c7`): `GetTeamAssignmentsHandler` is Manager-of-own-team OR Admin/Auditor; `GET /api/assignments/team/{managerId:guid}` ships with 6 authorization tests
 - ✅ P2.6 Remove `AssetStatus.Return` enum value — **plan audit found no such enum value existed.** `AssetStatus` has always been `Available / Assigned / UnderMaintenance / Retired / Disposed`. The `asset.Return()` method referenced by `ReturnAssetHandler` is a domain method on `Asset`, not an enum value. Plan item closed with no code change.
 - ✅ P2.7 Rename `Employee.EmployeeID` → `Employee.Id` — already named `Id` at the C# level
 - ✅ P2.8 Replace `InvalidOperationException` in `AssetAssignment.Return` with a domain exception — **plan audit found the return path is already clean.** `AssetAssignment.Return` throws `AssignmentAlreadyReturnedException` (P0.1 base class); `Asset.Return()` throws `InvalidStatusTransitionException`; `ReturnAssetHandler` throws `AssetNotAvailableException` when there is no active assignment. No raw `InvalidOperationException` in the return path. Plan item closed with no code change.
 - ✅ P2.9 Seed reference data (`SeedDataHostedService`) — categories, vendors, departments, 4 employees, 5 assets, 1 assignment seeded on first Dev/Testing boot (P0.0.6). User seed intentionally skipped (P1.1).
 
-**Done when:** plan's "Domain Model" table matches the C# entities field-for-field (now true for P2.1–P2.4 + P2.6–P2.9; only P2.5 query-side remains, deferred to P3 reporting), and `dotnet test` is green (282/286 passing).
+**Done when:** plan's "Domain Model" table matches the C# entities field-for-field (now true for P2.1–P2.9 — P2.5 closed at Pass C5, `8b661c7`), and `dotnet test` is green (**389/4/0 passing** at Pass D).
 
 ### P3 — Reporting endpoints (Phase 4 close-out) ✅ **Pass C complete**
 - ✅ P3.1 `ReportsController`: `GET /api/reports/assets-by-status`, `GET /api/reports/assignments-by-department`, `GET /api/reports/warranty-expiring?withinDays=30` — committed `ceb8214`, `4fb9d7b`, `9b90135`
 - ✅ P3.2 `DashboardController`: role-scoped `GET /api/dashboard/summary` (`all`/`team`/`self`/`unknown`) — committed `a3e0686`
-- ✅ P3.3 Paging for `GetIssuesHandler` (push `Skip/Take` into `IAssetIssueRepository`) — audited in Pass C6; was already in place via `GetFilteredPagedAsync` + `GetFilteredCountAsync`. No code change.
+- ✅ P3.3 Paging for `GetIssuesHandler` (push `Skip/Take` into `IAssetIssueRepository`) — audited in Pass C6; was already in place via `GetFilteredPagedAsync` + `GetFilteredCountAsync`. Pass D follow-up: ORDER BY moved in-memory (SQLite can't translate `DateTimeOffset` in ORDER BY; same pattern as `AssetAssignmentRepository.GetActiveByEmployeeIdsAsync`)
 - ✅ P3.4 Integration tests for every controller action — 23 controller integration tests added in Pass C7 (Reports × 7, Dashboard × 6, Assignments × 10). 200/401/403 paths covered per role.
+
+### P3 close-out — audit log + IssuesController (Pass D)
+- ✅ P3.5 `AuditLog` entity + `SaveChangesAsync` override — every Added/Modified/Removed writes one append-only row in the same transaction. Change-tracker stamps the timestamp; callers can't lie. `AuditAction` enum, `AuditLogConfiguration` (partition by `EntityName`), 8 unit tests in `AuditLogTests`. Committed `2369a4a`.
+- ✅ P3.6 `IssuesController` (`GET /api/issues`, `POST /api/issues`, `POST /api/issues/{id}/status`) + latent `AssetIssueRepository` ORDER BY fix. Committed `a8b5070`.
+- ✅ P3.7 Wire-format hardening — `JsonStringEnumConverter` registered globally; `LoginResultDto.Roles` is now `IReadOnlyCollection<string>`; test client uses `TestJson.ReadJsonAsync`. Committed `6b97abf`. Angular client can now send `"High"` / `"Assigned"` / `"Admin"` instead of integer ordinals.
 
 ### P2.5 — Manager-of-own-team auth (Pass C5)
 - ✅ P2.5 Loosened `GetTeamAssignmentsHandler` from Admin-only to "Manager-of-own-team OR Admin/Auditor". Employee → 403. New `AssignmentsController` with `GET /team/{managerId:guid}` — committed `8b661c7`. 6 new authorization tests + the existing 3 data-shape tests.
@@ -284,15 +292,14 @@ These need to be fixed regardless of which phase we pick up next.
 |---|---|---|
 | **P0.0 — Cosmos pivot** | ✅ done | All 10 items complete (P0.0.6 SeedData in `8571f93`; P0.0.7 GroupBy rewrite in this commit) |
 | P0 — API trunk | ✅ done | All 8 items complete; 4 controller integration tests green |
-| P1 — Auth + RBAC | 2 | JWT + Identity is the largest single chunk of remaining backend work |
-| P2 — Data-model reconciliation | 1.5 | mostly migrations + entity extensions, with regression risk on existing handlers |
-| P3 — Reporting + paging + remaining controller tests | ✅ done | Pass C complete (8 commits, C1–C8). 23 new controller integration tests. |
+| P1 — Auth + RBAC | ✅ done | P1.1–P1.6 across 5 commits (`8e5bf43`, `f7837ba`, `c8ea85d`, `98e9c89`, `c0deca0`) |
+| P2 — Data-model reconciliation | ✅ done | Pass B (P2.1–P2.4) + Pass C5 (P2.5 manager-of-own-team) |
+| P3 — Reporting + audit + IssuesController + wire | ✅ done | Pass C1–C7 + Pass D P3.5–P3.7. 30 controller integration tests total |
 | P4 — Angular foundation | 3 | Auth, shell, dashboard, assets feature |
 | P5 — Angular completion | 3 | Remaining features + shared components + coverage |
 | P6 — CI/CD (manual triggers, build-only CD, no deploy) | 0.5 | `workflow_dispatch` for both; documented in README |
 | P7 — Polish | 0.5 | |
-| P3 — Reporting + paging + remaining controller tests | ✅ done | Passes C1–C8 complete; 8 commits; 345 tests passing |
-| **Total remaining** | **~10 days (~2 weeks)** | Down from 12.5 — Pass C closed (saves ~1 day reporting + 1 day P2.5 wiring). Phase 4 surface now ~85% complete; next chunk is the Angular foundation (P4) which is genuinely a fresh 3-day task. |
+| **Total remaining** | **~7 days (~1.5 weeks)** | Backend complete (P0–P3 all green, **389/4/0 tests**). The remaining 7 days are entirely Angular: P4 (foundation) + P5 (completion) + P6 (CI) + P7 (polish). Of those, ~5 are real implementation, ~2 are config and docs. |
 
 ---
 
