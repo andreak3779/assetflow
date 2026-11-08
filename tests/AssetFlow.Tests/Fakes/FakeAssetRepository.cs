@@ -9,6 +9,17 @@ public class FakeAssetRepository : IAssetRepository
 {
     private readonly List<Asset> _store = new();
 
+    /// <summary>
+    /// The assignment store, needed to resolve which assets are currently
+    /// held by which employee. Optional so the fake can still be
+    /// constructed standalone; without it the scoped-status query
+    /// behaves as if nothing were assigned.
+    /// </summary>
+    private readonly FakeAssetAssignmentRepository? _assignments;
+
+    public FakeAssetRepository(FakeAssetAssignmentRepository? assignments = null)
+        => _assignments = assignments;
+
     public Task<Asset?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
         => Task.FromResult(_store.FirstOrDefault(a => a.Id == id));
 
@@ -52,6 +63,32 @@ public class FakeAssetRepository : IAssetRepository
         var result = new Dictionary<AssetStatus, int>();
         foreach (AssetStatus status in Enum.GetValues<AssetStatus>())
             result[status] = _store.Count(a => a.Status == status);
+        return Task.FromResult(result);
+    }
+
+    public Task<Dictionary<AssetStatus, int>> GetCountByStatusForAssignedAssetsAsync(
+        IEnumerable<Guid> employeeIds,
+        CancellationToken cancellationToken = default)
+    {
+        var result = new Dictionary<AssetStatus, int>();
+        foreach (AssetStatus status in Enum.GetValues<AssetStatus>())
+            result[status] = 0;
+
+        if (_assignments is null)
+            return Task.FromResult(result);
+
+        var ids = employeeIds.ToHashSet();
+
+        // Mirror the EF implementation: only assets with an active
+        // assignment held by one of the scoped employees count.
+        var assignedAssetIds = _assignments.All
+            .Where(a => a.IsActive && ids.Contains(a.EmployeeId))
+            .Select(a => a.AssetId)
+            .ToHashSet();
+
+        foreach (var asset in _store.Where(a => assignedAssetIds.Contains(a.Id)))
+            result[asset.Status] = result.GetValueOrDefault(asset.Status) + 1;
+
         return Task.FromResult(result);
     }
 

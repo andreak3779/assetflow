@@ -73,8 +73,47 @@ public class AssetFlowApiFactory : WebApplicationFactory<Program>
             // When the emulator IS reachable, leave the Cosmos
             // registration alone — AddInfrastructureServices already
             // wired it up against the committed emulator key.
+
+            // Strip the seed hosted services UNCONDITIONALLY — in both
+            // provider branches. The controller integration tests seed
+            // their own data per-test (or assert an empty list), and a
+            // background seed would interfere. The seed's own tests
+            // exercise it directly via BuildHost in
+            // SeedDataHostedServiceTests.
+            //
+            // This used to live inside the `if (!IsCosmosReachable)`
+            // branch, which meant the Cosmos branch kept the seeds and
+            // the two provider paths behaved differently — a silent
+            // difference between local and CI runs.
+            if (StripSeedServices)
+            {
+                var seedDescriptors = services
+                    .Where(d => d.ImplementationType == typeof(SeedDataHostedService)
+                             || d.ImplementationType == typeof(SeedUsersHostedService))
+                    .ToList();
+                foreach (var d in seedDescriptors) services.Remove(d);
+            }
         });
     }
+
+    /// <summary>
+    /// Whether the seed hosted services are removed from the test host.
+    ///
+    /// <para>
+    /// Default <c>true</c>: the controller tests bootstrap their own
+    /// users through <see cref="TestAuthHelper"/> with per-test emails,
+    /// so the seeded users would otherwise linger in the shared Identity
+    /// store and make role-membership assertions (e.g. "exactly one
+    /// Admin") ambiguous.
+    /// </para>
+    ///
+    /// <para>
+    /// Override to <c>false</c> to test the seeded state itself — see
+    /// <see cref="SeededApiFactory"/>, which proves the documented
+    /// credentials work through the real HTTP login endpoint.
+    /// </para>
+    /// </summary>
+    protected virtual bool StripSeedServices => true;
 
     private static bool IsCosmosLeftover(ServiceDescriptor d)
     {
@@ -98,12 +137,11 @@ public class AssetFlowApiFactory : WebApplicationFactory<Program>
         if (name == "AssetFlow.Application.Abstractions.IUnitOfWork") return true;
         if (impl?.StartsWith("AssetFlow.Infrastructure.Repositories.", StringComparison.Ordinal) == true) return true;
 
-        // Strip the SeedDataHostedService: the controller integration
-        // tests seed their own data per-test (or assert an empty list),
-        // and a background seed would interfere. The seed's own tests
-        // exercise it directly via BuildHost in
-        // SeedDataHostedServiceTests.
-        if (impl == typeof(SeedDataHostedService).FullName) return true;
+        // NOTE: the seed hosted services (SeedDataHostedService,
+        // SeedUsersHostedService) are stripped separately and
+        // unconditionally in ConfigureWebHost — see StripSeedServices.
+        // They must not be handled here, because this method only runs
+        // in the SQLite branch.
 
         return false;
     }

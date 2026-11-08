@@ -27,6 +27,18 @@ namespace AssetFlow.Application.Handlers;
 ///     (rare; e.g. an Auditor who isn't an employee) — counts of zero
 ///     with Scope = "unknown". The UI renders an error state rather
 ///     than a 500.
+///
+/// <para>
+/// Asset-status semantics differ by scope, by design:
+/// <c>scope = "all"</c> counts every asset in the org, while
+/// <c>scope = "team"</c> / <c>scope = "self"</c> count only the assets
+/// the scope currently <em>holds</em> (an active, unreturned
+/// assignment). A returned asset is back in inventory and is not
+/// attributable to any scope, so scoped views show
+/// <c>AvailableAssets = 0</c> — the honest answer, since unscoped
+/// inventory isn't owned by a team. Each card reports its own status
+/// rather than reusing a shared total.
+/// </para>
 /// </summary>
 public class GetDashboardSummaryHandler : IRequestHandler<GetDashboardSummaryQuery, DashboardSummaryDto>
 {
@@ -125,36 +137,28 @@ public class GetDashboardSummaryHandler : IRequestHandler<GetDashboardSummaryQue
             // (P0.0.7 / P3.1.c) by hand. The volumes here are tiny
             // (1 employee for "self", a handful for "team") so
             // per-employee fan-out is fine.
-            var scopedAssetCount = await CountAssetsAssignedToEmployeesAsync(scopedEmployeeIds, cancellationToken);
+            //
+            // The asset cards come from a per-status breakdown of the
+            // assets the scope currently holds, so each card reports its
+            // own truth. (Previously all four cards reused the single
+            // "distinct assets held" number, which reported an assigned
+            // asset as Available as well as Assigned — a double count.)
+            var byStatus = await _uow.Assets
+                .GetCountByStatusForAssignedAssetsAsync(scopedEmployeeIds, cancellationToken);
             var scopedActiveIssues = await _uow.AssetIssues
                 .GetActiveCountByReporterIdsAsync(scopedEmployeeIds, cancellationToken);
             var scopedActiveAssignmentsCount =
                 await CountActiveAssignmentsForEmployeesAsync(scopedEmployeeIds, cancellationToken);
 
             return new DashboardSummaryDto(
-                TotalAssets: scopedAssetCount,
-                AvailableAssets: scopedAssetCount, // simplification: every assigned asset was previously Available
-                AssignedAssets: scopedAssetCount,
-                UnderMaintenanceAssets: 0,
+                TotalAssets: byStatus.Values.Sum(),
+                AvailableAssets: byStatus.GetValueOrDefault(AssetStatus.Available),
+                AssignedAssets: byStatus.GetValueOrDefault(AssetStatus.Assigned),
+                UnderMaintenanceAssets: byStatus.GetValueOrDefault(AssetStatus.UnderMaintenance),
                 ActiveIssues: scopedActiveIssues,
                 ActiveAssignments: scopedActiveAssignmentsCount,
                 Scope: scope);
         }
-    }
-
-    /// <summary>
-    /// Counts assets currently assigned (active assignment, not yet
-    /// returned) to any employee in <paramref name="employeeIds"/>.
-    /// Each scoped employee's asset count is the number of distinct
-    /// asset ids they're holding.
-    /// </summary>
-    private async Task<int> CountAssetsAssignedToEmployeesAsync(
-        IReadOnlyCollection<Guid> employeeIds, CancellationToken cancellationToken)
-    {
-        if (employeeIds.Count == 0) return 0;
-        var assignments = await _uow.AssetAssignments
-            .GetActiveByEmployeeIdsAsync(employeeIds, cancellationToken);
-        return assignments.Select(a => a.AssetId).Distinct().Count();
     }
 
     /// <summary>

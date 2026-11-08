@@ -196,19 +196,25 @@ public class SeedDataHostedService : IHostedService
         if (alice is not null)
         {
             alice.SetManager(bob?.Id);
-            // Note: Employee.DepartmentId has no public setter yet (P2.2
-            // only wired the manager side). Wire the department via a
-            // reflection-free workaround: re-create the entity with the
-            // department id. Since EF is tracking the existing instance,
-            // we mutate its DepartmentId directly via the private setter
-            // through a helper. The simplest no-extra-API path is to
-            // unmaterialise and re-materialise; instead, accept that the
-            // seed doesn't wire DepartmentId today and document it as a
-            // follow-up. Direct reports are the more important link for
-            // team-assignments, and that path is wired above.
+            // P3.7 — Employee.DepartmentId is wired here. It previously
+            // was not, because the seed created employees in a first pass
+            // (before the departments' managers were known) and had no
+            // public setter to fix it up afterwards.
+            //
+            // The gap mattered: GetAssignmentsByDepartmentReportHandler
+            // groups employees by DepartmentId, so with the link missing
+            // every department reported Headcount = 0 and
+            // ActiveAssignments = 0 — the P4 dashboard's bar chart
+            // rendered empty even though the seed had a full org chart.
+            if (engineering is not null)
+                alice.SetDepartment(engineering.Id);
         }
         if (diana is not null)
+        {
             diana.SetManager(carlos?.Id);
+            if (operations is not null)
+                diana.SetDepartment(operations.Id);
+        }
 
         await db.SaveChangesAsync(ct);
     }

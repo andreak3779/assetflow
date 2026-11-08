@@ -98,6 +98,26 @@ public class Employee
         ManagerId = managerId;
     }
 
+    /// <summary>
+    /// Assigns or clears the employee's home department. Rejects
+    /// <see cref="Guid.Empty"/> (a malformed FK) so the column never
+    /// holds a sentinel that would fail the relational FK constraint on
+    /// the SQLite fallback.
+    ///
+    /// P3.7: added so the seed can wire the org structure in a second
+    /// pass — the department's manager isn't known when the employee rows
+    /// are first created, so the link has to be set afterwards.
+    /// </summary>
+    public void SetDepartment(Guid? departmentId)
+    {
+        if (departmentId.HasValue && departmentId.Value == Guid.Empty)
+            throw new ArgumentException(
+                "DepartmentId must be a non-empty Guid when provided.",
+                nameof(departmentId));
+
+        DepartmentId = departmentId;
+    }
+
     public void Deactivate()
     {
         IsActive = false;

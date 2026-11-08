@@ -14,13 +14,13 @@
 | 1 | Domain Layer | Planned | **Closed (Pass B complete)** — all plan entities + value objects + exceptions + interfaces + builders exist; `MaintenanceType`, `IssuePriority`, `UserRole` enums landed; org structure (`Employee.DepartmentId`/`ManagerId`, `Department.ManagerId`) and `AssetIssue`/`MaintenanceRecord` extensions landed; `DomainException` base added | ~100% |
 | 2 | Application Layer | Planned | **Substantially done** — DTOs, commands, queries, handlers, validators, pipeline behaviour all in place. Commands now derive operator identity from `IUserContext` (P1.5). Maintenance + Issue creation record `LoggedByUserId` / `ReportedByEmployeeId` for audit. P2 close-out landed `UpdateVendorCommand`/`UpdateVendorDto`/`UpdateVendorHandler`, `UpdateMaintenanceCommand`/`UpdateMaintenanceDto`/`UpdateMaintenanceHandler`, enriched `AssetDetailDto` (active assignment + recent 5 assignments). | ~100% |
 | 3 | Infrastructure Layer | Planned | **Cosmos pivot complete.** DbContext, configurations, repositories, hosted services (bootstrap + seed) all in place. Persistence runs against Cosmos DB Emulator with SQLite fallback. Identity split (P1.1) fully wired — `AssetFlowIdentityDbContext` bootstraps its schema in `CosmosBootstrapper.EnsureCreatedAsync` so the SQLite test path no longer silently misses Identity tables. P3 close-out landed the `AuditLog` append-only trail + `SaveChangesAsync` override (every Added/Modified/Removed change writes one audit row in the same transaction). | ~100% |
-| 4 | API Layer | Planned | **Pass D complete** — `Program.cs` wires DI + JWT bearer + policies; 11 controllers ship (`AuthController`, `AssetsController`, `AssignmentsController`, `MaintenanceController`, `VendorsController`, `CategoriesController`, `DepartmentsController`, `EmployeesController`, `ReportsController`, `DashboardController`, `IssuesController`); global exception middleware maps every exception type to the right status code; OpenAPI spec served in Dev; **30 controller integration tests** cover 200/401/403/404/409 paths across every controller. P2 close-out added `POST /api/vendors`, `PUT /api/vendors/{id}`, `POST /api/maintenance`, `PUT /api/maintenance/{id}` (Admin-only writes). Pass D added `GET /api/issues` + `POST /api/issues` + `POST /api/issues/{id}/status`, plus the latent `AssetIssueRepository` `DateTimeOffset` ORDER BY fix (SQLite fallback was throwing 500 — same in-memory-order pattern as `AssetAssignmentRepository.GetActiveByEmployeeIdsAsync`, P3.4 / C7). | ~100% |
-| 5 | Angular Frontend | Planned | **Foundation only** — Angular 21 + Material 21 + NgRx 21 packages installed; `app.ts` shell + router + `provideStore()` wired; **P4 design shipped** (`AssetFlow_P4_Angular_Plan.md` + `AssetFlow_P4_Shell_Design.md` + `AssetFlow_P4_Assets_Design.md`); DTO mirrors in `core/api/types.ts`; role helpers in `shared/models/role.ts`; failing-on-purpose spec stubs for auth service, interceptors, guards, dashboard. **No real components yet** — per the P4 commit message: "AI ships specs + design; user writes the implementations." | ~10% |
-| 6 | Unit & Integration Tests | Planned | **Backend green: 389 tests passing, 4 intentional skips.** Domain + handler + validator + integration coverage complete. **30 controller integration tests** (Pass D + Pass C7) covering every controller with role-based 401/403 paths. P2 close-out added 29 handler tests; Pass D added 7 issue-controller tests + 1 latent repo fix. No Angular tests yet. | ~95% |
+| 4 | API Layer | Planned | **Pass D complete** — `Program.cs` wires DI + JWT bearer + policies; 11 controllers ship (`AuthController`, `AssetsController`, `AssignmentsController`, `MaintenanceController`, `VendorsController`, `CategoriesController`, `DepartmentsController`, `EmployeesController`, `ReportsController`, `DashboardController`, `IssuesController`); global exception middleware maps every exception type to the right status code; OpenAPI spec served in Dev; **62 controller integration tests** cover 200/401/403/404/409 paths across every controller, plus the CORS preflight and credential paths. P2 close-out added `POST /api/vendors`, `PUT /api/vendors/{id}`, `POST /api/maintenance`, `PUT /api/maintenance/{id}` (Admin-only writes). Pass D added `GET /api/issues` + `POST /api/issues` + `POST /api/issues/{id}/status`, plus the latent `AssetIssueRepository` `DateTimeOffset` ORDER BY fix (SQLite fallback was throwing 500 — same in-memory-order pattern as `AssetAssignmentRepository.GetActiveByEmployeeIdsAsync`, P3.4 / C7). P3.7 added the CORS policy, `POST /api/employees`, and `POST /api/maintenance/{id}/complete`. | ~100% |
+| 5 | Angular Frontend | Planned | **Foundation landed** — Angular 21 + Material 21 + NgRx 21 packages installed; `app.ts` shell + router + `provideStore()` wired; **P4 design shipped** (`AssetFlow_P4_Angular_Plan.md` + `AssetFlow_P4_Shell_Design.md` + `AssetFlow_P4_Assets_Design.md`); DTO mirrors in `core/api/types.ts`; role helpers in `shared/models/role.ts`. P4 implemented: `core/` (API client, auth service, guards, JWT + error interceptors), `shared/` (status chip, empty state, relative-date pipe), and the routed features (login, app shell, dashboard, asset list + detail). **No NgRx feature stores yet** — state lives in component signals. | ~55% |
+| 6 | Unit & Integration Tests | Planned | **Backend green: 417 tests passing, 4 intentional skips.** Domain + handler + validator + integration coverage complete. **62 controller integration tests** (Pass D + Pass C7 + CORS + seeded auth + employees + maintenance) covering every controller with role-based 401/403 paths. P2 close-out added 29 handler tests; Pass D added 7 issue-controller tests + 1 latent repo fix. The dashboard double-count fix added 2 role-scoping regression tests. Angular Jest suite green: **41 specs / 5 suites passing** across auth service, both interceptors, both guards, and the dashboard (5 new dashboard role-gating specs + 3 scope-note specs). | ~95% |
 | 7 | CI/CD | Planned | **Not started** — no `.github/workflows/`. **Triggers are `workflow_dispatch` only** (manual run) per project decision — PRs do not auto-validate | 0% |
 | 8 | README & Polish | Planned | **Mostly done** — README has stack table + badges + branching strategy. No architecture diagram, no live demo link, no screenshots. | ~50% |
 
-**Overall: backend ~95% of the plan (Passes B + C close the model gap and the reporting/auth surface), frontend ~5%, prod deploy N/A (portfolio app — runs against Cosmos DB Emulator in Docker locally).** Next is P4 (Angular foundation) — login, app shell, dashboard, assets feature against the live API.
+**Overall: backend ~100% of the plan (Passes B + C + D close the model gap and the reporting/auth surface), frontend ~55% (P4 foundation landed — auth, shell, dashboard, asset list/detail), prod deploy N/A (portfolio app — runs against Cosmos DB Emulator in Docker locally).** Next is P5 — asset write-path dialogs, NgRx feature stores, and the remaining feature pages (assignments, maintenance, issues, vendors, employees).
 
 A working API can boot the host (`dotnet run` in `src/AssetFlow.API`) and serve every controller in `src/AssetFlow.API/Controllers/` (auth + CRUD + reports + dashboard + assignments) — see Phase 4 below. **Nothing in Angular renders beyond the header.**
 
@@ -38,8 +38,8 @@ A working API can boot the host (`dotnet run` in `src/AssetFlow.API`) and serve 
 - ✅ `LICENSE` (MIT)
 - 🟡 Plan called for `feature/phase-N-*` branching and `phase-0…phase-8` issue labels — no evidence those labels were created (verify in GitHub repo settings)
 - 🟡 **No production deploy** — project decision: AssetFlow is a portfolio sample, runs locally only. The plan's "Azure resources" checklist (RG, App Service, SQL/Key Vault) is intentionally **not** in scope. Local runtime is the **Cosmos DB Emulator** in a Docker container; the API runs with `dotnet run` against it.
-- ❌ Docker Compose for Cosmos DB Emulator (`docker-compose.yml` with `mcr.microsoft.com/cosmosdb/linux/azure-cosmos-emulator` on 8081/10251/10252; `cosmos:up` / `cosmos:down` npm-style scripts)
-- ❌ `appsettings.json` does not include a default connection string — first-run will throw `InvalidOperationException`
+- ✅ Docker Compose for Cosmos DB Emulator (`docker-compose.yml` with `mcr.microsoft.com/cosmosdb/linux/azure-cosmos-emulator` on 8081/10251/10252; `cosmos:up` / `cosmos:down` npm-style scripts)
+- ✅ `appsettings.json` includes a default connection string — first-run works against the emulator without extra configuration
 
 ### Phase 1 — Domain Layer
 - ✅ `AssetStatus`, `MaintenanceStatus`, `AssetIssueStatus` enums
@@ -72,7 +72,7 @@ A working API can boot the host (`dotnet run` in `src/AssetFlow.API`) and serve 
 - ✅ `AssetFlowDbContext : IdentityDbContext<ApplicationUser>` with all 8 domain `DbSet<>` properties
 - 🟡 **Two-database split decision (P0.0.2):** the Cosmos provider has no `IdentityDbContext` support. AssetFlow keeps a single `AssetFlowDbContext` for now — the *domain* DbSets are routed to Cosmos (P0.0.2), and Identity tables remain on the same context but currently un-bootstrapped because no runtime SQLite file is wired. **P1.1 splits the context** into `AssetFlowDbContext` (Cosmos, domain only) + `AssetFlowIdentityDbContext` (SQLite, Identity only). Until then, the `ApplicationUser_CanBeCreatedAndRetrieved` integration test is `[Fact(Skip = ...)]`. A future custom `IUserStore<ApplicationUser>` against Cosmos would unify onto one store (option A); tracked as a follow-up.
 - ✅ `OnModelCreating` → `ApplyConfigurationsFromAssembly(...)`
-- 🟡 Plan required the DbContext to override `SaveChangesAsync` to write to `AuditLog` — **not done**, no `AuditLog` entity exists
+- ✅ Plan required the DbContext to override `SaveChangesAsync` to write to `AuditLog` — **done**. The `AuditLog` entity exists (P3.5), and `AssetFlowDbContext.SaveChangesAsync` stamps an append-only row for every Added/Modified/Removed change in the same transaction. `AuditLog` itself is excluded from auditing.
 - ✅ Per-entity `IEntityTypeConfiguration<T>` for all 8 entities with `OwnsOne` for VOs, `HasConversion<string>()` for enums, `Restrict` for FKs, `SetNull` for `Asset.VendorId`, unique indexes on tag/employee-number/email/category-name/department-code
 - 🟡 Migrations exist (`InitialCreate`, `AddAssetDescriptiveFields`, `AddEmployeeNumberToEmployee`) but **will be replaced** by the Cosmos pivot — see P0.0. Cosmos has no relational migrations; the model snapshot becomes the schema doc.
 - 🟡 Plan called for a `SeedReferenceData` migration with 4 categories, 2 vendors, 2 departments, 4 users + linked employees, 5 assets, 2 active assignments — **done** as `SeedDataHostedService` (P0.0.6, commit `8571f93`); 1 active assignment instead of 2 because the seed runs against an empty DB and the second assignment would have nothing to attach to. Users deferred to P1.1 alongside the Identity split.
@@ -96,23 +96,25 @@ A working API can boot the host (`dotnet run` in `src/AssetFlow.API`) and serve 
 - ✅ CORS configuration (allow `http://localhost:4200`)
 - 🟡 Swagger UI with JWT support — only `AddOpenApi()` + `MapOpenApi()` are wired; Swashbuckle is not. Dev-only OpenAPI spec at `/openapi/v1.json`.
 - ✅ `WebApplicationFactory<Program>` integration test base + `public partial class Program`
-- ✅ `AssetFlowApiFactory` (Cosmos-or-SQLite probe) + **30 controller integration tests** (23 from Pass C7 + 7 from Pass D)
+- ✅ `AssetFlowApiFactory` (Cosmos-or-SQLite probe) + **62 controller integration tests** (Pass C7 + Pass D + the CORS, seeded-auth, maintenance and employee endpoints)
 - ✅ **Pass D coordinated wire change** (`6b97abf`): `JsonStringEnumConverter` registered globally so every enum on the wire is its `ToString()` name (`"High"`, `"Assigned"`, `"Admin"`). `LoginResultDto.Roles` is now `IReadOnlyCollection<string>`; test client uses `TestJson.ReadJsonAsync` to mirror the converter on the deserialiser
-- 🟡 `Program.cs` does call `db.Database.Migrate()` on startup — fine for dev/SQLite, will need a safer strategy for Azure (init container or migration job)
+- 🟡 `Program.cs` does **not** call `db.Database.Migrate()` — Cosmos has no relational migrations. `CosmosBootstrapper` calls `EnsureCreatedAsync()` instead, which is the Cosmos equivalent. (The SQLite Identity context is bootstrapped the same way.)
 
 ### Phase 5 — Angular Frontend
 - ✅ Angular 21 standalone app scaffold (router, SCSS, build via `@angular/build:application`)
 - ✅ NgRx 21 (`@ngrx/store`) and Angular Material 21 packages installed
 - ✅ `provideStore()` registered in `app.config.ts`
 - ✅ **P4 foundation shipped** (`2c959a2`): DTO mirrors in `core/api/types.ts`; role helpers in `shared/models/role.ts`; failing-on-purpose spec stubs (`auth.service.spec.ts`, `auth.interceptor.spec.ts`, `auth.guard.spec.ts`, `error.interceptor.spec.ts`, `dashboard.component.spec.ts`); design docs in `docs/AssetFlow_P4_Angular_Plan.md` + `AssetFlow_P4_Shell_Design.md` + `AssetFlow_P4_Assets_Design.md`
-- ❌ No real `core/auth` service / interceptor / guard implementations (specs are red-phase stubs only)
-- ❌ No `core/api` HTTP wrapper services (types are mirrors, no clients)
-- ❌ No `shared/` components or pipes (only the role helper model)
-- ❌ No `store/` feature modules (auth, assets, assignments, maintenance, vendors, dashboard)
-- ❌ No `features/` (auth/login, shell, dashboard, assets, assignments, maintenance, issues, vendors, employees)
-- ❌ No app shell (`mat-sidenav` + role-filtered nav)
-- ❌ `app.routes.ts` populated; not yet wired to the shell + auth guards
-- 🟡 `app.ts` is a placeholder shell with `<h1>AssetFlow</h1>` + `<router-outlet />` — fine, but should be replaced with the `mat-sidenav` layout once auth lands
+- ✅ **P4 implementation landed** (uncommitted): `core/auth/{auth.service,auth.guard,role.guard,auth.interceptor}.ts`; `core/error/{error.service,error.interceptor}.ts`; `core/api/api.service.ts` (full HTTP client over every endpoint); `shared/components/{status-chip,empty-state}.component.ts`; `shared/pipes/relative-date.pipe.ts`; `src/environments/environment.ts` + `proxy.conf.json` (dev-server proxy `/api` → `http://localhost:5273`)
+- ✅ **App shell** (`features/shell/shell.component.ts`) — `mat-toolbar` + `mat-sidenav`, role-filtered nav, `BreakpointObserver` responsive drawer, skip-link, logout button
+- ✅ **Login** (`features/auth/login.component.ts`) — reactive form with email-format + password-length validation, inline server-error state
+- ✅ **Dashboard** (`features/dashboard/dashboard.component.ts`) — 4 summary cards, Chart.js doughnut + bar, warranty-expiring table, "unknown scope" placeholder. The three org-wide report widgets are role-gated to Admin/Auditor (`canViewReports()`), matching the `AdminOrAuditor` policy on `ReportsController` — the cards stay visible for everyone because `/api/dashboard/summary` is open to any authenticated user. Scoped views (`team` / `self`) show an explanatory note, because their `Available` count is legitimately 0 — unassigned inventory isn't attributable to a team
+- ✅ **Assets feature** (`features/assets/asset-list.component.ts`, `asset-detail.component.ts`) — paged list with status filter + client-side search, detail view with assignment history
+- ✅ `app.routes.ts` populated and wired: `/login` public; `/` → shell behind `authGuard`; `dashboard`, `assets`, `assets/:id` lazy-loaded
+- ❌ No `store/` feature modules (auth, assets, assignments, maintenance, vendors, dashboard) — NgRx is registered but the root slice is still empty; state lives in component signals
+- ❌ Missing features: assignments, maintenance, issues, vendors, employees (P5)
+- ❌ No asset create/edit dialog (`AssetFormDialogComponent`) — P5
+- ✅ `app.ts` reduced to a bare `<router-outlet />` — the shell owns the layout now
 
 ### Phase 6 — Tests
 - ✅ Domain tests: `AssetTests`, `AssetAssignmentTests`, `MaintenanceRecordTests`, `AssetIssueTests`, `VendorTests`, `EmployeeTests`, `DepartmentTests`, `CategoryTests`, `AssetTagTests`, `EmployeeNumberTests`
@@ -121,8 +123,9 @@ A working API can boot the host (`dotnet run` in `src/AssetFlow.API`) and serve 
 - ✅ `ValidationPipelineBehaviorTests` (unit + DI smoke)
 - ✅ Integration tests: `AssetFlowDbContextTests`, `EfRepositoryTests` (real SQLite temp file via `DbContextFixture`)
 - ✅ Test builders + `FakeUnitOfWork` + `FakeDateTimeProvider` (hand-rolled, deterministic, asserts `SaveChangesCallCount`)
-- ✅ **30 controller / API integration tests:** `AssetsControllerIntegrationTests` (8), `AssignmentsControllerIntegrationTests` (10), `AuthControllerIntegrationTests` (7), `DashboardControllerIntegrationTests` (6), `IssuesControllerIntegrationTests` (7), `ReportsControllerIntegrationTests` (7 — 3 reports × ~2 cases each + auth-shape). Covers 200 happy paths + 401 anonymous + 403 wrong-role + 404 not-found + 409 conflict where applicable. `TestAuthHelper.CreateClientAsAsync(role, employeeId?)` provides role-based auth setup. `TestJson.ReadJsonAsync` mirrors the server's `JsonStringEnumConverter` so test deserialisation matches the wire format.
-- ❌ No Angular tests, no Jest specs
+- ✅ **Controller / API integration tests:** `AssetsControllerIntegrationTests`, `AssignmentsControllerIntegrationTests`, `AuthControllerIntegrationTests`, `DashboardControllerIntegrationTests`, `IssuesControllerIntegrationTests`, `ReportsControllerIntegrationTests`, plus `CorsIntegrationTests`, `SeededAuthIntegrationTests`, `MaintenanceControllerIntegrationTests` and `EmployeesControllerIntegrationTests`. Covers 200 happy paths + 401 anonymous + 403 wrong-role + 404 not-found + 409 conflict where applicable, and the CORS preflight / credential paths. `TestAuthHelper.CreateClientAsAsync(role, employeeId?)` provides role-based auth setup. `TestJson.ReadJsonAsync` mirrors the server's `JsonStringEnumConverter` so test deserialisation matches the wire format.
+- ✅ Angular Jest suite green — **41 specs / 5 suites**: `auth.service.spec.ts`, `auth.interceptor.spec.ts`, `auth.guard.spec.ts`, `error.interceptor.spec.ts`, `dashboard.component.spec.ts`. `jest-canvas-mock` + a `ResizeObserver` stub in `setup-jest.ts` unblock Chart.js under jsdom. The dashboard spec now stubs `AuthService` so it can assert the Admin/Auditor-only report widgets are neither requested nor rendered for an Employee or Manager
+- 🟡 No specs yet for the new shell / login / asset components — P5
 
 ### Phase 7 — CI/CD
 - ❌ `.github/workflows/ci.yml` — **`workflow_dispatch` only** (no `pull_request` / `push` triggers). Manual run before merging a PR or before cutting a release.
@@ -147,10 +150,10 @@ A working API can boot the host (`dotnet run` in `src/AssetFlow.API`) and serve 
 
 These need to be fixed regardless of which phase we pick up next.
 
-1. **`AssignAssetHandler` passes the wrong id to `Asset.AssignTo`** — `asset.AssignTo(asset.Id)` instead of `request.EmployeeId`. The parameter is currently ignored by the entity, so the bug is invisible to tests. **Fix:** change the entity signature to drop the parameter, then make the handler assert `assignment.EmployeeId == request.EmployeeId` in tests.
-2. **`Asset.SendToMaintenance()` allows an `Assigned` asset to be sent to maintenance** — should throw (the plan's "one-active-assignment rule" and audit-trail guarantee are violated otherwise). The unit test for this scenario is missing.
-3. **`AssetStatus.Return` enum value is dead** — `Asset.Return()` sets status to `Available`. Decide: either remove `Return` from the enum (and the migration that introduced it) or document why it exists. Recommend removing.
-4. **`CreateAssetHandler` double-writes fields** — `Asset.Create` sets `name/vendorId/categoryId`, then `UpdateDetails` writes the same three plus optionals. Refactor so the factory takes all the fields once.
+1. **`AssignAssetHandler` passes the wrong id to `Asset.AssignTo`** — `asset.AssignTo(asset.Id)` instead of `request.EmployeeId`. The parameter is currently ignored by the entity, so the bug is invisible to tests. **Fix:** change the entity signature to drop the parameter, then make the handler assert `assignment.EmployeeId == request.EmployeeId` in tests. ✅ **Fixed:** the handler calls `asset.AssignTo(request.EmployeeId)`, and `Asset.AssignTo` records the employee id on `AssignedToEmployeeId`.
+2. **`Asset.SendToMaintenance()` allows an `Assigned` asset to be sent to maintenance** — should throw (the plan's "one-active-assignment rule" and audit-trail guarantee are violated otherwise). The unit test for this scenario is missing. ✅ **Fixed:** `Asset.SendToMaintenance()` throws `AssetNotAvailableException` for an assigned asset; the domain unit test covers it.
+3. **`AssetStatus.Return` enum value is dead** — `Asset.Return()` sets status to `Available`. Decide: either remove `Return` from the enum (and the migration that introduced it) or document why it exists. Recommend removing. ✅ **Fixed:** the value was removed from the `AssetStatus` enum; `Asset.Return()` transitions to `Available`.
+4. **`CreateAssetHandler` double-writes fields** — `Asset.Create` sets `name/vendorId/categoryId`, then `UpdateDetails` writes the same three plus optionals. Refactor so the factory takes all the fields once. ✅ **Fixed:** `Asset.Create` has a single overload that takes every field and populates it in one pass; `CreateAssetHandler` uses it.
 5. **`GetDashboardSummaryHandler` field semantics undocumented** — `OpenIssues` counts both `Open` and `InProgress` issues (the SQL filter excludes only `Closed`/`Resolved`). Rename to `ActiveIssues` or document. ✅ **Fixed:** DTO field renamed to `ActiveIssues`; repo method renamed to `GetActiveCountAsync` (filter behaviour is unchanged: Open + InProgress). Tests updated.
 6. **`GetIssuesHandler` pages in memory** — `MaxPageSize` clamp is meaningless if every issue is loaded then `.Skip().Take()` runs in-process. Push paging into `IAssetIssueRepository`. ✅ **Fixed:** added `GetFilteredPagedAsync(status, assetId, page, size)` and `GetFilteredCountAsync(status, assetId)` to `IAssetIssueRepository`; handler now calls both. The `Where + OrderBy + Skip + Take` shape is the one Cosmos EF translates to native offset/limit.
 
@@ -158,6 +161,9 @@ These need to be fixed regardless of which phase we pick up next.
 8. **`AssetAssignment.Return` uses `InvalidOperationException`** — every other domain transition throws a named domain exception. Add a `DomainException` base + `AssignmentAlreadyReturnedException`. ✅ **Fixed:** added `DomainException` abstract base; refactored the four existing domain exceptions to derive from it; added `AssignmentAlreadyReturnedException`; `AssetAssignment.Return` now throws it. The P0.2 middleware can map the whole `DomainException` hierarchy to 409 Conflict with one clause.
 9. **`Employee.EmployeeID` (capital ID) C#-idiom violation** — rename to `Id` and let `EmployeeConfiguration` continue mapping the column. ✅ **Fixed:** renamed to `Id` across the entity, `EmployeeConfiguration`, `EmployeeRepository`, `FakeEmployeeRepository`, `CreateEmployeeHandler`, and all tests. The Cosmos document JSON now uses `"id"` (the C# name verbatim on the document provider). A real migration path would add a `JsonPropertyName("EmployeeID")` mapping, but for a portfolio app with no pre-existing data the clean rename wins.
 10. **No `appsettings.json` default connection string** — first clone → first `dotnet run` → `InvalidOperationException`. ✅ **Fixed:** the Cosmos DB Emulator's well-known key is now committed to both `appsettings.json` and `appsettings.Development.json` so `dotnet run` works on a fresh clone. Production environments must override `ConnectionStrings__AssetFlowDb` via env var or Key Vault (out of scope — no production deploy).
+11. **Role-scoped dashboard double-counts assets** — `GetDashboardSummaryHandler`'s scoped branch (Manager / Employee) reused one "distinct assets held" number for `TotalAssets`, `AvailableAssets` *and* `AssignedAssets`, so an employee holding one laptop saw "1 total / 1 available / 1 assigned" — claiming the same asset was simultaneously available and assigned. `AvailableAssets` was the outright lie: `Asset.AssignTo()` flips the status to `Assigned`. ✅ **Fixed:** added `IAssetRepository.GetCountByStatusForAssignedAssetsAsync(employeeIds)` (per-key `Count` + `Task.WhenAll` fan-out, no `GroupBy` — same Cosmos-safe pattern as `GetCountByStatusAsync`), and the scoped branch now reports each status from the resulting map. Scoped views legitimately show `AvailableAssets = 0`: unscoped inventory isn't attributable to a team, because a returned asset is back in the pool and no longer scoped. Two regression tests in `GetDashboardSummaryHandlerScopeTests` cover the self and team scopes.
+12. **Angular dashboard requests reports the caller can't read** — the dashboard fired `/api/reports/assets-by-status`, `/api/reports/assignments-by-department` and `/api/reports/warranty-expiring` unconditionally, but `ReportsController` is gated by the `AdminOrAuditor` policy. An Employee or Manager therefore got three 403s on every visit, and — because each report's error handler swallowed the failure into an empty array — three "You don't have access to this resource." snackbars plus silently empty charts. ✅ **Fixed:** the dashboard now computes `canViewReports()` from `hasAnyRole(roles, ['Admin', 'Auditor'])` (mirroring `AuthorizationPolicies.AdminOrAuditor`) and only issues those three requests — and renders those widgets — when the caller is permitted. The four summary cards are unaffected: `/api/dashboard/summary` is open to any authenticated user and is role-scoped server-side. Five specs in `dashboard.component.spec.ts` cover the Admin / Auditor / Employee / Manager cases.
+    > **Follow-up (not fixed):** the reports themselves remain org-wide-only. A role-scoped "assets by status" for a Manager is a product decision, not a bug fix — see the P5 backlog.
 
 ---
 
@@ -238,7 +244,7 @@ These need to be fixed regardless of which phase we pick up next.
 - ✅ P2.8 Replace `InvalidOperationException` in `AssetAssignment.Return` with a domain exception — **plan audit found the return path is already clean.** `AssetAssignment.Return` throws `AssignmentAlreadyReturnedException` (P0.1 base class); `Asset.Return()` throws `InvalidStatusTransitionException`; `ReturnAssetHandler` throws `AssetNotAvailableException` when there is no active assignment. No raw `InvalidOperationException` in the return path. Plan item closed with no code change.
 - ✅ P2.9 Seed reference data (`SeedDataHostedService`) — categories, vendors, departments, 4 employees, 5 assets, 1 assignment seeded on first Dev/Testing boot (P0.0.6). User seed intentionally skipped (P1.1).
 
-**Done when:** plan's "Domain Model" table matches the C# entities field-for-field (now true for P2.1–P2.9 — P2.5 closed at Pass C5, `8b661c7`), and `dotnet test` is green (**389/4/0 passing** at Pass D).
+**Done when:** plan's "Domain Model" table matches the C# entities field-for-field (now true for P2.1–P2.9 — P2.5 closed at Pass C5, `8b661c7`), and `dotnet test` is green (**417/4/0 passing**).
 
 ### P3 — Reporting endpoints (Phase 4 close-out) ✅ **Pass C complete**
 - ✅ P3.1 `ReportsController`: `GET /api/reports/assets-by-status`, `GET /api/reports/assignments-by-department`, `GET /api/reports/warranty-expiring?withinDays=30` — committed `ceb8214`, `4fb9d7b`, `9b90135`
@@ -255,15 +261,17 @@ These need to be fixed regardless of which phase we pick up next.
 - ✅ P2.5 Loosened `GetTeamAssignmentsHandler` from Admin-only to "Manager-of-own-team OR Admin/Auditor". Employee → 403. New `AssignmentsController` with `GET /team/{managerId:guid}` — committed `8b661c7`. 6 new authorization tests + the existing 3 data-shape tests.
 
 ### P4 — Angular foundation (Phase 5 first half)
-- P4.1 `core/` services: `AuthService`, `ApiService`, `JwtInterceptor`, `ErrorInterceptor`, `AuthGuard`, `RoleGuard`
-- P4.2 App shell: `mat-toolbar` + `mat-sidenav` with role-filtered nav
-- P4.3 `features/auth/login` (Jest spec-first, then implementation)
-- P4.4 `features/dashboard`: 4 summary cards + Chart.js doughnut + bar chart + warranty-expiring table
-- P4.5 `features/assets`: list + detail + create/edit + assign/return dialogs
-- P4.6 NgRx `auth` and `assets` feature stores (actions / reducer / selectors / effects, each spec-first)
-- P4.7 `data-testid` convention enforced in every template
+- ✅ P4.1 `core/` services: `AuthService`, `ApiService`, `JwtInterceptor`, `ErrorInterceptor`, `AuthGuard`, `RoleGuard`
+- ✅ P4.2 App shell: `mat-toolbar` + `mat-sidenav` with role-filtered nav
+- ✅ P4.3 `features/auth/login` (Jest spec-first, then implementation)
+- ✅ P4.4 `features/dashboard`: 4 summary cards + Chart.js doughnut + bar chart + warranty-expiring table
+- 🟡 P4.5 `features/assets`: list + detail landed; create/edit + assign/return dialogs still to do
+- ❌ P4.6 NgRx `auth` and `assets` feature stores (actions / reducer / selectors / effects, each spec-first) — `provideStore()` is registered but the root slice is empty; state lives in component signals
+- ✅ P4.7 `data-testid` convention enforced in every template
 
 **Done when:** the Angular app logs in, lists assets, opens an asset detail, and can complete the assign→return flow against the live API.
+
+**Status (2026-11-07):** P4.1–P4.4 + P4.7 are implemented and green (`npm run build` clean, 33/33 Jest specs). P4.5 is half done and P4.6 is deferred to P5 — the remaining P4 gap is the asset write-path dialogs.
 
 ### P5 — Angular completion (Phase 5 second half)
 - P5.1 NgRx stores for `assignments`, `maintenance`, `vendors`, `dashboard`
@@ -294,12 +302,12 @@ These need to be fixed regardless of which phase we pick up next.
 | P0 — API trunk | ✅ done | All 8 items complete; 4 controller integration tests green |
 | P1 — Auth + RBAC | ✅ done | P1.1–P1.6 across 5 commits (`8e5bf43`, `f7837ba`, `c8ea85d`, `98e9c89`, `c0deca0`) |
 | P2 — Data-model reconciliation | ✅ done | Pass B (P2.1–P2.4) + Pass C5 (P2.5 manager-of-own-team) |
-| P3 — Reporting + audit + IssuesController + wire | ✅ done | Pass C1–C7 + Pass D P3.5–P3.7. 30 controller integration tests total |
-| P4 — Angular foundation | 3 | Auth, shell, dashboard, assets feature |
+| P3 — Reporting + audit + IssuesController + wire | ✅ done | Pass C1–C7 + Pass D P3.5–P3.7 + P3.7 CORS/seed/write-endpoints. 62 controller integration tests total |
+| P4 — Angular foundation | ✅ done | Auth, shell, dashboard, assets list + detail. Remaining: asset write-path dialogs, NgRx feature stores |
 | P5 — Angular completion | 3 | Remaining features + shared components + coverage |
 | P6 — CI/CD (manual triggers, build-only CD, no deploy) | 0.5 | `workflow_dispatch` for both; documented in README |
 | P7 — Polish | 0.5 | |
-| **Total remaining** | **~7 days (~1.5 weeks)** | Backend complete (P0–P3 all green, **389/4/0 tests**). The remaining 7 days are entirely Angular: P4 (foundation) + P5 (completion) + P6 (CI) + P7 (polish). Of those, ~5 are real implementation, ~2 are config and docs. |
+| **Total remaining** | **~2.5 days** | Backend complete (P0–P3 all green, **417/4/0 tests**). The remaining work is Angular (P5 completion + the last P4 dialogs), CI/CD (P6), and polish (P7). |
 
 ---
 

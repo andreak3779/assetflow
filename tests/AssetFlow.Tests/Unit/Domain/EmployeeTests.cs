@@ -161,4 +161,45 @@ public class EmployeeTests
 
         employee.ManagerId.Should().BeNull();
     }
+
+    // --- SetDepartment (P3.7) -----------------------------------------
+
+    [Fact]
+    public void SetDepartment_WithDepartmentId_ShouldRecordIt()
+    {
+        // P3.7: the seed wires the org structure in a second pass (the
+        // department's manager isn't known when the employee row is
+        // created), so the department link needs a public mutator.
+        var employee = CreateEmployee();
+        var departmentId = Guid.NewGuid();
+
+        employee.SetDepartment(departmentId);
+
+        employee.DepartmentId.Should().Be(departmentId);
+    }
+
+    [Fact]
+    public void SetDepartment_WithNull_ShouldClearDepartment()
+    {
+        var employee = new EmployeeBuilder()
+            .WithDepartment(Guid.NewGuid())
+            .Build();
+
+        employee.SetDepartment(null);
+
+        employee.DepartmentId.Should().BeNull();
+    }
+
+    [Fact]
+    public void SetDepartment_WithEmptyGuid_ShouldThrowArgumentException()
+    {
+        // Guid.Empty would fail the relational FK constraint on the
+        // SQLite fallback, so the domain rejects the sentinel outright.
+        var employee = CreateEmployee();
+
+        var act = () => employee.SetDepartment(Guid.Empty);
+
+        act.Should().Throw<ArgumentException>()
+            .WithMessage("*non-empty Guid*");
+    }
 }

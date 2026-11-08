@@ -69,10 +69,11 @@ public class IssuesControllerIntegrationTests : IClassFixture<AssetFlowApiFactor
         // Pass D: priority is the IssuePriority enum on the wire, but
         // serialised as its string name (JsonStringEnumConverter is
         // registered globally). Tests send "High" instead of integer 2.
+        // P3.7: no reporter id in the body — the server derives it from
+        // the caller's linked Employee row.
         var resp = await client.PostAsJsonAsync("/api/issues", new
         {
             assetId,
-            reportedByEmployeeId = employeeId,
             title = "Laptop won't boot",
             description = "Pressing the power button does nothing; no LED activity.",
             priority = "High"
@@ -90,7 +91,7 @@ public class IssuesControllerIntegrationTests : IClassFixture<AssetFlowApiFactor
     [Fact]
     public async Task Create_WithUnknownAsset_ShouldReturn404()
     {
-        // Arrange: employee so ReportedByEmployeeId passes the FK check,
+        // Arrange: employee so the caller's reporter link resolves,
         // but the asset id is bogus so the handler throws KeyNotFoundException.
         Guid employeeId;
         await using (var scope = _factory.Services.CreateAsyncScope())
@@ -109,7 +110,6 @@ public class IssuesControllerIntegrationTests : IClassFixture<AssetFlowApiFactor
         var resp = await client.PostAsJsonAsync("/api/issues", new
         {
             assetId = Guid.NewGuid(),
-            reportedByEmployeeId = employeeId,
             title = "Phantom issue",
             description = "Filed against a non-existent asset; should 404.",
             priority = "Low"
@@ -125,7 +125,6 @@ public class IssuesControllerIntegrationTests : IClassFixture<AssetFlowApiFactor
         var resp = await client.PostAsJsonAsync("/api/issues", new
         {
             assetId = Guid.NewGuid(),
-            reportedByEmployeeId = Guid.NewGuid(),
             title = "Anon",
             description = "Should be blocked by [Authorize].",
             priority = "Low"

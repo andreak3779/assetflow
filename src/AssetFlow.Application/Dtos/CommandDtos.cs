@@ -39,9 +39,16 @@ public record CompleteMaintenanceDto(
     DateOnly? CompletedDate,
     decimal? Cost);
 
+/// <summary>
+/// Request body for <c>POST /api/issues</c>.
+///
+/// P1.5: the reporter is derived server-side from the authenticated
+/// caller's linked <c>Employee</c> row. The body never carries a
+/// reporter id — accepting one let any authenticated user file an
+/// issue impersonating another employee.
+/// </summary>
 public record CreateAssetIssueDto(
     Guid AssetId,
-    Guid ReportedByEmployeeId,
     string Title,
     string Description,
     IssuePriority Priority);
@@ -68,7 +75,18 @@ public record UpdateVendorDto(
     string ContactEmail,
     string Phone);
 
+/// <summary>
+/// P2 close-out: body for <c>POST /api/employees</c>. Mirrors the needs of
+/// <c>CreateEmployeeCommand</c> — <see cref="EmployeeNumber"/> is the
+/// employee identifier (format <c>EMP-NNNNN</c>, enforced by the validator
+/// and the <c>EmployeeNumber</c> value object), while
+/// <see cref="DepartmentId"/> and <see cref="ManagerId"/> are optional
+/// org-structure links that may be null for a newly onboarded employee.
+/// </summary>
 public record CreateEmployeeDto(
+    string EmployeeNumber,
     string FirstName,
     string LastName,
-    string Email);
+    string Email,
+    Guid? DepartmentId = null,
+    Guid? ManagerId = null);

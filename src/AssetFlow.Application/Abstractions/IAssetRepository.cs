@@ -21,6 +21,22 @@ public interface IAssetRepository
     Task<bool> TagExistsAsync(AssetTag tag, CancellationToken cancellationToken = default);
     Task<Dictionary<AssetStatus, int>> GetCountByStatusAsync(CancellationToken cancellationToken = default);
     /// <summary>
+    /// Returns per-status counts for the assets currently assigned to any
+    /// employee in <paramref name="employeeIds"/>. Powers the dashboard's
+    /// role-scoped path (<c>scope = "team"</c> / <c>scope = "self"</c>),
+    /// where the four summary cards must report truthfully rather than
+    /// reusing the single "distinct assets held" number for every card.
+    ///
+    /// Only assets with an <em>active</em> assignment (a returned asset is
+    /// back in inventory and is not attributable to the scope) are
+    /// counted. Every <see cref="AssetStatus"/> value is present in the
+    /// returned map, seeded with 0, so callers can read any status
+    /// without a null check.
+    /// </summary>
+    Task<Dictionary<AssetStatus, int>> GetCountByStatusForAssignedAssetsAsync(
+        IEnumerable<Guid> employeeIds,
+        CancellationToken cancellationToken = default);
+    /// <summary>
     /// P3.1.b: returns assets whose <c>WarrantyExpiry</c> falls between
     /// <paramref name="today"/> and <paramref name="today"/> +
     /// <paramref name="withinDays"/> inclusive, ordered by expiry

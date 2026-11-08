@@ -57,7 +57,11 @@ describe('errorInterceptor', () => {
 
   it('does NOT snackbar 401 (jwtInterceptor owns it)', (done) => {
     http.get('/api/dashboard/summary').subscribe({
-      error: () => done(),
+      error: () => {
+        // The error path is synchronous — `flush` below triggers it before
+        // the assertions run, so the callback itself is a no-op and the
+        // trailing `done()` stays the single completion signal.
+      },
     });
     httpTesting.expectOne('/api/dashboard/summary').flush(
       { title: 'Unauthorized', status: 401 },
@@ -69,7 +73,9 @@ describe('errorInterceptor', () => {
 
   it('snackbars a generic message on 400', (done) => {
     http.get('/api/assets').subscribe({
-      error: () => done(),
+      error: () => {
+        // Synchronous error path — see the 401 test above.
+      },
     });
     httpTesting.expectOne('/api/assets').flush(
       { title: 'Validation failed', status: 400 },
@@ -83,7 +89,9 @@ describe('errorInterceptor', () => {
 
   it('snackbars the ProblemDetails.detail verbatim on 409', (done) => {
     http.post('/api/assets', {}).subscribe({
-      error: () => done(),
+      error: () => {
+        // Synchronous error path — see the 401 test above.
+      },
     });
     httpTesting.expectOne('/api/assets').flush(
       { title: 'Conflict', status: 409, detail: 'Asset tag AST-00001 already exists.' },
@@ -97,7 +105,9 @@ describe('errorInterceptor', () => {
 
   it('snackbars "not found" on 404', (done) => {
     http.get('/api/assets/00000000-0000-0000-0000-000000000000').subscribe({
-      error: () => done(),
+      error: () => {
+        // Synchronous error path — see the 401 test above.
+      },
     });
     httpTesting.expectOne('/api/assets/00000000-0000-0000-0000-000000000000').flush(
       { title: 'Not found', status: 404 },
@@ -109,7 +119,9 @@ describe('errorInterceptor', () => {
 
   it('snackbars the access-denied message on 403', (done) => {
     http.get('/api/reports/assets-by-status').subscribe({
-      error: () => done(),
+      error: () => {
+        // Synchronous error path — see the 401 test above.
+      },
     });
     httpTesting.expectOne('/api/reports/assets-by-status').flush(
       { title: 'Forbidden', status: 403 },
@@ -123,7 +135,9 @@ describe('errorInterceptor', () => {
 
   it('snackbars a fallback on 5xx', (done) => {
     http.get('/api/dashboard/summary').subscribe({
-      error: () => done(),
+      error: () => {
+        // Synchronous error path — see the 401 test above.
+      },
     });
     httpTesting.expectOne('/api/dashboard/summary').flush(
       { title: 'Internal Server Error', status: 500 },

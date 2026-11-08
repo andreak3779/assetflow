@@ -1,15 +1,11 @@
 # 08 — Decisions
 
-> **Stub.** Full content lands in commit 3.
-
-## What this will contain
-
 A condensed ADR (architectural decision record) list. Each
 entry: *In <phase> we decided X over Y because Z*. The
 goal is to save the next reader from re-litigating closed
 debates.
 
-The list (full rationales land in commit 3):
+The list:
 
 1. **Cosmos DB Emulator over SQL Server / Postgres** — the
    portfolio goal is to demonstrate a non-relational

@@ -8,8 +8,17 @@ namespace AssetFlow.Tests.Fakes;
 /// </summary>
 public class FakeUnitOfWork : IUnitOfWork
 {
-    public FakeAssetRepository Assets { get; } = new();
     public FakeAssetAssignmentRepository AssetAssignments { get; } = new();
+
+    /// <summary>
+    /// The asset store. Wired to <see cref="AssetAssignments"/> so the
+    /// scoped-status query can resolve which assets are currently held
+    /// by which employee. <see cref="AssetAssignments"/> must be
+    /// initialized first — hence the explicit constructor rather than a
+    /// property initializer.
+    /// </summary>
+    public FakeAssetRepository Assets { get; }
+
     public FakeEmployeeRepository Employees { get; } = new();
     public FakeVendorRepository Vendors { get; } = new();
     public FakeCategoryRepository Categories { get; } = new();
@@ -27,6 +36,8 @@ public class FakeUnitOfWork : IUnitOfWork
     IDepartmentRepository IUnitOfWork.Departments => Departments;
     IMaintenanceRecordRepository IUnitOfWork.MaintenanceRecords => MaintenanceRecords;
     IAssetIssueRepository IUnitOfWork.AssetIssues => AssetIssues;
+
+    public FakeUnitOfWork() => Assets = new FakeAssetRepository(AssetAssignments);
 
     /// <summary>Number of times <see cref="SaveChangesAsync"/> has been called.</summary>
     public int SaveChangesCallCount { get; private set; }

@@ -99,7 +99,7 @@ audiences. They are not moved or rewritten by this set.
   the original 970-line plan; historical reference.
 - [`../AssetFlow_P4_Angular_Plan.md`](../AssetFlow_P4_Angular_Plan.md)
   and the per-feature P4 designs — the Angular work contract
-  (not yet implemented).
+  and feature specs.
 - [`../AssetFlow_Week_*.md`](../) — weekly rhythm notes from
   the early phases; retrospective flavour.
 - [`../../README.md`](../../README.md) — repo-root README; stack

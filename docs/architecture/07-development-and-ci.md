@@ -1,9 +1,5 @@
 # 07 — Development and CI
 
-> **Stub.** Full content lands in commit 3.
-
-## What this will contain
-
 The build-and-test commands, the test conventions, the
 branch strategy, and the (intentionally) manual CI/CD
 posture.
@@ -32,10 +28,12 @@ cd assetflow-ui && npm ci && npm test && npm run build
 
 **Branch strategy:**
 
-- `main` is the only protected branch.
-- Features ship as commits on `main`. There is no `develop`
-  branch. (This is a portfolio sample, not a multi-team
-  product; long-lived feature branches are overkill.)
+- `main` is the only active branch and the only protected
+  branch. Features ship as commits on `main`.
+- There is no integration branch. A `develop` branch
+  exists in the repository's history but is a stale,
+  diverged early-phase branch — it is not an ancestor of
+  `main` and nothing merges into it.
 - Every commit on `main` is a green test suite — no
   `WIP:` commits, no broken intermediates.
 

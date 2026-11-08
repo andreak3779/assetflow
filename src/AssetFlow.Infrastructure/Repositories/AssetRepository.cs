@@ -79,6 +79,62 @@ public class AssetRepository : IAssetRepository
         return result;
     }
 
+    public async Task<Dictionary<AssetStatus, int>> GetCountByStatusForAssignedAssetsAsync(
+        IEnumerable<Guid> employeeIds,
+        CancellationToken cancellationToken = default)
+    {
+        var ids = employeeIds.ToList();
+        if (ids.Count == 0)
+            return SeedZeroCounts();
+
+        // Two steps, because Cosmos has no referential integrity and the
+        // EF provider won't translate a join between the AssetAssignments
+        // and Assets containers into a single query.
+        //
+        // 1. Resolve the asset ids the scoped employees currently hold.
+        //    Only active assignments count — a returned asset is back in
+        //    inventory and is no longer attributable to the scope.
+        var assetIds = await _db.AssetAssignments
+            .Where(a => a.ReturnedAt == null && ids.Contains(a.EmployeeId))
+            .Select(a => a.AssetId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+
+        if (assetIds.Count == 0)
+            return SeedZeroCounts();
+
+        // 2. Count the resolved assets per status. Same per-key Count +
+        //    Task.WhenAll fan-out as GetCountByStatusAsync — the Cosmos
+        //    provider does not reliably translate GROUP BY across
+        //    partitions, but a per-status Count compiles to a single-
+        //    partition scan against the `Assets` container (partitioned
+        //    by /Id). The scoped set is small (one employee, or one
+        //    team), so the parallel round-trips are cheap.
+        var statuses = Enum.GetValues<AssetStatus>();
+        var tasks = statuses
+            .Select(s => (Status: s, Count: _db.Assets.CountAsync(
+                a => assetIds.Contains(a.Id) && a.Status == s, cancellationToken)))
+            .ToArray();
+        var counts = await Task.WhenAll(tasks.Select(t => t.Count));
+
+        var result = new Dictionary<AssetStatus, int>(statuses.Length);
+        for (var i = 0; i < statuses.Length; i++)
+            result[statuses[i]] = counts[i];
+        return result;
+    }
+
+    /// <summary>
+    /// An all-zero status map, so consumers always see every key even
+    /// when the scope holds no assets.
+    /// </summary>
+    private static Dictionary<AssetStatus, int> SeedZeroCounts()
+    {
+        var result = new Dictionary<AssetStatus, int>();
+        foreach (AssetStatus status in Enum.GetValues<AssetStatus>())
+            result[status] = 0;
+        return result;
+    }
+
     public async Task<IReadOnlyList<Asset>> GetWarrantyExpiringAsync(
         DateOnly today, int withinDays, CancellationToken cancellationToken = default)
     {

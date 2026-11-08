@@ -71,15 +71,41 @@ To stop the container (keeping the data volume): `./scripts/cosmos-down.sh`. Add
 dotnet run --project src/AssetFlow.API
 ```
 
-The connection string in committed `appsettings.json` already points at the emulator and disables server-cert validation (dev only). Once the API ships its first controller (P0.4), `curl https://localhost:5001/api/assets` should return a JSON payload.
+The connection string in committed `appsettings.json` already points at the emulator and disables server-cert validation (dev only). The API ships 11 controllers; `curl http://localhost:5273/api/assets` returns a JSON payload (401 without a bearer token).
+
+### Run the frontend
+
+```bash
+cd assetflow-ui
+npm ci
+npm start
+```
+
+The Angular dev server runs on `http://localhost:4200` and proxies `/api` to the backend on port 5273 (`assetflow-ui/proxy.conf.json`).
+
+### Sign in
+
+In Development the API seeds four users on first boot, each linked to a seeded `Employee` row. The password is the same for all of them:
+
+| Role | Email |
+|---|---|
+| Admin | `alice.anderson@assetflow.example.com` |
+| Manager | `bob.brown@assetflow.example.com` |
+| Employee | `carlos.cruz@assetflow.example.com` |
+| Auditor | `diana.diaz@assetflow.example.com` |
+
+Password: `AssetFlow-Dev-Password-2026!`
+
+The role decides the dashboard scope (`all` / `team` / `self`), which is why the users are linked to `Employee` rows — an account without that link resolves to scope `unknown`.
 
 ### Run the tests
 
 ```bash
 dotnet test
+cd assetflow-ui && npm test
 ```
 
-The integration test fixture (P0.0.8) will be re-pointed at the emulator in a follow-up commit; until then the existing SQLite-backed `DbContextFixture` continues to work.
+The backend integration test fixture (P0.0.8) runs against the SQLite fallback by default; it probes for a reachable Cosmos emulator and uses it when one is running.
 
 ## Branching Strategy
 

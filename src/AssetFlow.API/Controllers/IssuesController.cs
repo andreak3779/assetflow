@@ -52,13 +52,17 @@ public class IssuesController : ControllerBase
 
     /// <summary>
     /// File a new issue against an asset. Returns the new issue id.
-    /// Both the asset and the reporter employee must exist; missing
-    /// references surface as 404 via <c>KeyNotFoundException</c>.
+    /// The asset must exist; the reporter is derived server-side from
+    /// the caller's linked Employee row, so the body never carries a
+    /// reporter id. A missing asset surfaces as 404 via
+    /// <c>KeyNotFoundException</c>; an unlinked caller surfaces as 403
+    /// via <c>UnauthorizedAccessException</c>.
     /// </summary>
     [HttpPost]
     [ProducesResponseType(typeof(Guid), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<Guid>> Create(
@@ -66,7 +70,6 @@ public class IssuesController : ControllerBase
     {
         var id = await _sender.Send(new CreateAssetIssueCommand(
             body.AssetId,
-            body.ReportedByEmployeeId,
             body.Title,
             body.Description,
             body.Priority), ct);

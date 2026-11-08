@@ -16,11 +16,16 @@ public class CreateAssetIssueHandler : IRequestHandler<CreateAssetIssueCommand, 
 {
     private readonly IUnitOfWork _uow;
     private readonly IDateTimeProvider _clock;
+    private readonly IUserContext _userContext;
 
-    public CreateAssetIssueHandler(IUnitOfWork uow, IDateTimeProvider clock)
+    public CreateAssetIssueHandler(
+        IUnitOfWork uow,
+        IDateTimeProvider clock,
+        IUserContext userContext)
     {
         _uow = uow;
         _clock = clock;
+        _userContext = userContext;
     }
 
     public async Task<Guid> Handle(CreateAssetIssueCommand request, CancellationToken cancellationToken)
@@ -29,19 +34,29 @@ public class CreateAssetIssueHandler : IRequestHandler<CreateAssetIssueCommand, 
         if (assetExists is null)
             throw new KeyNotFoundException($"Asset {request.AssetId} not found.");
 
-        // Reporter employee must exist — the FK is enforced on the
-        // SQLite fallback and (naturally) on Cosmos via document
-        // presence. Surfacing this as a 404 keeps the contract
-        // consistent with the missing-asset case above.
-        var reporterExists = await _uow.Employees
-            .GetByIdAsync(request.ReportedByEmployeeId, cancellationToken);
-        if (reporterExists is null)
-            throw new KeyNotFoundException(
-                $"Employee {request.ReportedByEmployeeId} not found.");
+        // P1.5 / P3.7: the reporter is NOT client-supplied. It is derived
+        // from the authenticated caller's linked Employee row via the
+        // ApplicationUser.EmployeeId -> Employee.Id bridge (the same
+        // lookup GetMyAssignmentsHandler and GetDashboardSummaryHandler
+        // use). Accepting a reporter id on the wire let any
+        // authenticated user file an issue impersonating another
+        // employee.
+        //
+        // The FK guard below is now a 403 rather than a 404: the caller
+        // is authenticated but their Identity account isn't linked to an
+        // Employee row, so the request cannot be attributed. That is an
+        // authorization failure, not a missing resource.
+        var callerUserId = _userContext.RequireUserId();
+        var reporter = await _uow.Employees
+            .GetByUserIdAsync(callerUserId, cancellationToken);
+        if (reporter is null)
+            throw new UnauthorizedAccessException(
+                "The authenticated account is not linked to an Employee record, " +
+                "so issues cannot be filed. Contact an administrator.");
 
         var issue = AssetIssue.Create(
             request.AssetId,
-            request.ReportedByEmployeeId,
+            reporter.Id,
             request.Title,
             request.Description,
             request.Priority,

@@ -34,6 +34,36 @@ builder.Services.AddJwtAuthentication(jwtSettings);
 // MediatR + FluentValidation + the validation pipeline behaviour.
 builder.Services.AddApplicationServices();
 
+// P3.7 / Issue 2 — CORS for the Angular dev server.
+//
+// The browser blocks cross-origin XHR/fetch before the request leaves the
+// page, so the API must explicitly opt the UI's origin in. Without this,
+// every call from http://localhost:4200 fails with a CORS error even
+// though the endpoint itself is healthy.
+//
+// Origins come from configuration ("Cors:AllowedOrigins") so the dev
+// origin isn't hardcoded in the pipeline. Default: the Angular dev
+// server. Production overrides via Cors__AllowedOrigins__0.
+const string CorsPolicyName = "AssetFlowUi";
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
+    ?? new[] { "http://localhost:4200" };
+
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy(CorsPolicyName, policy =>
+    {
+        policy.WithOrigins(allowedOrigins)
+            .AllowAnyHeader()
+            .AllowAnyMethod()
+            // The bearer token travels in the Authorization header, which
+            // is a "simple" header — no preflight needed for it. But
+            // AllowCredentials is here because the UI may later send
+            // cookies; a wildcard origin is incompatible with credentials,
+            // which is exactly why we enumerate origins explicitly above.
+            .AllowCredentials();
+    });
+});
+
 // Controllers — discovered by the framework via the [ApiController] attribute.
 // Enums are serialised as their string name on the wire (e.g. "High" not 2).
 // Without this, every consumer (Angular, .http, integration tests) would
@@ -56,6 +86,16 @@ builder.Services.AddHostedService<CosmosBootstrapper>();
 // gets nothing. Idempotent: re-runs are a no-op.
 builder.Services.AddHostedService<SeedDataHostedService>();
 
+// P3.7 / Issue 3 — Seed the Identity users (and their roles) so a local
+// instance is actually usable: without this there are no credentials for
+// POST /api/auth/login, and no ApplicationUser → Employee link, so every
+// role-scoped endpoint resolves scope "unknown".
+//
+// Registered AFTER SeedDataHostedService so the domain Employee rows
+// already exist when this runs — the seed links each user to its
+// Employee by employee number. Development/Testing only.
+builder.Services.AddHostedService<SeedUsersHostedService>();
+
 var app = builder.Build();
 
 // --- Pipeline ----------------------------------------------------------
@@ -68,6 +108,18 @@ app.UseExceptionMiddleware();
 // P1.3: auth pipeline. Authentication must run before authorization so
 // [Authorize] attributes can read the principal populated by the JWT
 // bearer middleware.
+//
+// P3.7 — CORS ordering matters here. The CORS middleware must run BEFORE
+// UseAuthentication/UseAuthorization, because a browser preflight
+// (OPTIONS) request deliberately carries no credentials — if
+// authorization ran first, the [Authorize] filter would reject the
+// preflight with 401 and the real request would never be sent.
+//
+// UseRouting is added implicitly by WebApplication around this
+// pipeline, so endpoint metadata (and therefore the CORS policy) is
+// already resolved by the time UseCors runs.
+app.UseCors(CorsPolicyName);
+
 app.UseAuthentication();
 app.UseAuthorization();
 
