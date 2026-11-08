@@ -73,8 +73,11 @@ If you have a few hours:
 - **C4 numbering** (L1, L2, L3) is used for the static
   architecture diagrams so the levels are discoverable across
   documents.
-- **No document > 300 lines.** If a topic needs more, it gets
-  split. This keeps each doc readable in 5–10 minutes.
+- **No document > 400 lines.** If a topic needs more, it gets
+  split. This keeps each doc readable in 5–10 minutes. (The
+  original limit was 300; the reference docs grew past it because
+  the diagram and table content they carry earns the length. The
+  limit was raised rather than the content padded out.)
 - **Source-of-truth hierarchy:**
   1. The code on `main` (always wins on disputes).
   2. This document set (architect's view).

@@ -18,7 +18,7 @@
 | 5 | Angular Frontend | Planned | **Foundation landed** — Angular 21 + Material 21 + NgRx 21 packages installed; `app.ts` shell + router + `provideStore()` wired; **P4 design shipped** (`AssetFlow_P4_Angular_Plan.md` + `AssetFlow_P4_Shell_Design.md` + `AssetFlow_P4_Assets_Design.md`); DTO mirrors in `core/api/types.ts`; role helpers in `shared/models/role.ts`. P4 implemented: `core/` (API client, auth service, guards, JWT + error interceptors), `shared/` (status chip, empty state, relative-date pipe), and the routed features (login, app shell, dashboard, asset list + detail). **No NgRx feature stores yet** — state lives in component signals. | ~55% |
 | 6 | Unit & Integration Tests | Planned | **Backend green: 417 tests passing, 4 intentional skips.** Domain + handler + validator + integration coverage complete. **62 controller integration tests** (Pass D + Pass C7 + CORS + seeded auth + employees + maintenance) covering every controller with role-based 401/403 paths. P2 close-out added 29 handler tests; Pass D added 7 issue-controller tests + 1 latent repo fix. The dashboard double-count fix added 2 role-scoping regression tests. Angular Jest suite green: **41 specs / 5 suites passing** across auth service, both interceptors, both guards, and the dashboard (5 new dashboard role-gating specs + 3 scope-note specs). | ~95% |
 | 7 | CI/CD | Planned | **Not started** — no `.github/workflows/`. **Triggers are `workflow_dispatch` only** (manual run) per project decision — PRs do not auto-validate | 0% |
-| 8 | README & Polish | Planned | **Mostly done** — README has stack table + badges + branching strategy. No architecture diagram, no live demo link, no screenshots. | ~50% |
+| 8 | README & Polish | Planned | **Mostly done** — README has stack table + badges + branching strategy. The **architecture document set is complete** (`docs/architecture/` — all 9 docs written, 33 Mermaid diagrams, C4 L1/L2/L3). The root README still lacks an architecture diagram, live demo link, and screenshots. | ~60% |
 
 **Overall: backend ~100% of the plan (Passes B + C + D close the model gap and the reporting/auth surface), frontend ~55% (P4 foundation landed — auth, shell, dashboard, asset list/detail), prod deploy N/A (portfolio app — runs against Cosmos DB Emulator in Docker locally).** Next is P5 — asset write-path dialogs, NgRx feature stores, and the remaining feature pages (assignments, maintenance, issues, vendors, employees).
 
@@ -136,7 +136,7 @@ A working API can boot the host (`dotnet run` in `src/AssetFlow.API`) and serve 
 
 ### Phase 8 — README & Polish
 - ✅ App name + tagline + "In Development" + tech stack table + MIT license
-- 🟡 Plan called for badges (✅ present) and a Mermaid architecture diagram (❌ absent)
+- ✅ Plan called for badges (✅ present) and a Mermaid architecture diagram — the diagram now lives in the **architecture document set** (`docs/architecture/`): 33 Mermaid diagrams across 9 documents, including C4 L1 system context, L2 containers, and L3 back-end components, plus the asset/issue/maintenance state machines, the Cosmos container map, and the full request-lifecycle sequence. The root README still has no inline diagram, so the README-level copy is still outstanding.
 - ❌ Live Demo section, screenshots
 - ❌ "Key Design Decisions" callouts
 - ❌ "Getting Started" walkthrough under 10 commands
@@ -290,6 +290,7 @@ These need to be fixed regardless of which phase we pick up next.
 
 ### P7 — Polish (Phase 8)
 - P7.1 README: live-demo section, Mermaid architecture diagram, screenshots, key design decisions, "Getting Started" in under 10 commands, test-coverage badge
+  > ✅ The architecture *document set* is complete — `docs/architecture/` has 9 written documents and 33 Mermaid diagrams. What remains is the README-level copy: an inline diagram, the quick-start, and the badges.
 - P7.2 Portfolio hygiene: pinned repo, profile README, `v1.0.0` tag
 
 ---
