@@ -176,6 +176,13 @@ In Development the API seeds four users on first boot, each linked to a seeded `
 
 Password: `AssetFlow-Dev-Password-2026!`
 
+> **Development values only.** These accounts are seeded only in the `Development` and `Testing`
+> environments; the seed is skipped everywhere else. The `Jwt:SigningKey` in `appsettings*.json` and
+> this password are local demo values, and the Cosmos DB `AccountKey` is Microsoft's published
+> emulator key. Any real deployment must supply its own signing key through configuration (for
+> example `dotnet user-secrets set "Jwt:SigningKey" "<32+ random characters>"` or the
+> `Jwt__SigningKey` environment variable) and must not use the seeded accounts.
+
 The role decides the dashboard scope (`all` / `team` / `self`), which is why the users are linked to `Employee` rows — an account without that link resolves to scope `unknown`.
 
 The three org-wide reports (assets by status, warranty expiring, assignments by department) are **Admin/Auditor only**. The dashboard hides those widgets for other roles rather than firing requests that would 403.
