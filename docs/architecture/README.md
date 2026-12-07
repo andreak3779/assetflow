@@ -3,8 +3,7 @@
 > The system view. **Source of truth = the code on `main`.** This
 > document set is the architect-onboarding read; the code is the
 > implementation; the existing `docs/AssetFlow_STATUS.md` is the
-> phase-by-phase progress log; `docs/AssetFlow_Project_Plan.md` is
-> the original long plan.
+> phase-by-phase progress log.
 
 ## 30-second elevator pitch
 
@@ -82,7 +81,6 @@ If you have a few hours:
   1. The code on `main` (always wins on disputes).
   2. This document set (architect's view).
   3. `docs/AssetFlow_STATUS.md` (per-phase progress).
-  4. `docs/AssetFlow_Project_Plan.md` (original long plan; historical).
 
 ## Update protocol
 
@@ -98,12 +96,5 @@ audiences. They are not moved or rewritten by this set.
 
 - [`../AssetFlow_STATUS.md`](../AssetFlow_STATUS.md) — per-phase
   progress log, prioritised backlog, known bugs.
-- [`../AssetFlow_Project_Plan.md`](../AssetFlow_Project_Plan.md) —
-  the original 970-line plan; historical reference.
-- [`../AssetFlow_P4_Angular_Plan.md`](../AssetFlow_P4_Angular_Plan.md)
-  and the per-feature P4 designs — the Angular work contract
-  and feature specs.
-- [`../AssetFlow_Week_*.md`](../) — weekly rhythm notes from
-  the early phases; retrospective flavour.
 - [`../../README.md`](../../README.md) — repo-root README; stack
   table, project structure, local runtime quick start.
