@@ -1,6 +1,8 @@
 # AssetFlow
 
-> 🚧 **In Development**
+> 🚧 **Work in progress.** The back end is largely built. The front end covers login, the app shell,
+> the dashboard and the asset list and detail; assignments, maintenance, issues, vendors and
+> employees are still to come.
 
 An asset management API + Angular front-end built with .NET 10, following Clean Architecture and Domain-Driven Design principles.
 
@@ -57,8 +59,7 @@ AssetFlow/
 ├── assetflow-ui/                 # Angular 21 frontend — core/, shared/, features/
 ├── docs/
 │   ├── architecture/             # The architect-onboarding read (9 docs, 33 diagrams)
-│   ├── AssetFlow_STATUS.md       # Per-phase progress + prioritised backlog
-│   └── AssetFlow_Project_Plan.md # The original long plan (historical)
+│   └── AssetFlow_STATUS.md       # Per-phase progress + prioritised backlog
 ├── scripts/                      # cosmos-up.sh / cosmos-up.ps1 / cosmos-down.*
 ├── docker-compose.yml            # Cosmos DB Emulator (vnext-latest)
 └── AssetFlow.slnx                # Solution

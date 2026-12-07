@@ -3,10 +3,7 @@
 Angular 21 frontend for AssetFlow. Talks to the .NET 10 backend at
 `http://localhost:5273` by default.
 
-> Architecture and contract docs:
-> - `docs/AssetFlow_P4_Angular_Plan.md` — overall P4 plan
-> - `docs/AssetFlow_P4_Shell_Design.md` — app shell layout + nav
-> - `docs/AssetFlow_P4_Assets_Design.md` — assets feature spec
+> Architecture docs: [`docs/architecture/`](../docs/architecture/README.md)
 
 ## Prerequisites
 
